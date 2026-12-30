@@ -23,6 +23,8 @@ const DB = 'fmu';
 const NEVER_STORED = ['phones.json']; // phone numbers stay in memory
 
 const files = new Map(); // name -> { data, etag }
+const FRESH = 30000; // a file checked this recently is not asked for again when another page opens
+const checked = new Map(), pending = new Map(); // name -> time of the last answer; name -> the request under way
 const listeners = new Set();
 let user = null, generation = 0, timer = 0, derived = null, schoolMap = null, database = null, watched = [];
 export const userId = () => user?.id;
@@ -55,7 +57,7 @@ const put = (name, entry) => { files.set(name, entry); derived = null; if (name.
 export async function wipe() {
   generation++;
   clearInterval(timer);
-  files.clear(); derived = null; schoolMap = null; user = null; watched = []; state.checkedAt = null; state.offline = false;
+  files.clear(); checked.clear(); pending.clear(); derived = null; schoolMap = null; user = null; watched = []; state.checkedAt = null; state.offline = false;
   const db = await open();
   if (db) { await idb('readwrite', (s) => s.clear()); db.close(); database = null; }
   try { indexedDB.deleteDatabase(DB); } catch { /* nothing to erase */ }
@@ -84,11 +86,21 @@ const may = (section) => user && (PERMS[user.role] === '*' || (PERMS[user.role] 
 const namesFor = (section) => (section === 'facts' ? SHARDS.map((s) => `facts/${s}.json`) : [`${section}.json`]);
 const namesOf = (sections) => sections.filter(may).flatMap(namesFor);
 
-// Returns true when the file changed.
-async function pull(name) {
+// Returns true when the file changed. A first load that is already under way is shared, not asked for twice.
+function pull(name) {
+  if (pending.has(name) && !files.has(name)) return pending.get(name);
+  const ask = fetchFile(name);
+  pending.set(name, ask);
+  const over = () => { if (pending.get(name) === ask) pending.delete(name); };
+  ask.then(over, over);
+  return ask;
+}
+async function fetchFile(name) {
   const mine = generation, have = files.get(name);
   const res = await request('/data/' + name, { etag: have?.etag });
-  if (mine !== generation || res.status === 304) return false;
+  if (mine !== generation) return false;
+  checked.set(name, Date.now());
+  if (res.status === 304) return false;
   const entry = { data: res.data || {}, etag: res.etag };
   put(name, entry);
   remember(name, entry);
@@ -108,7 +120,7 @@ async function revalidate(names) {
   if (failed) throw failed.reason;
 }
 
-// Resolves at once when every file is cached (then checks in the background), otherwise waits for the server.
+// Waits only for files that are not here yet. The others are shown at once and checked in the background.
 export async function load(sections) {
   const names = namesOf(sections);
   let fromCache = false;
@@ -116,12 +128,11 @@ export async function load(sections) {
     const cached = await idb('readonly', (s) => s.get(n));
     if (cached && user && !files.has(n)) { put(n, cached); fromCache = true; }
   }));
-  if (names.every((n) => files.has(n))) {
-    if (fromCache) emit('change');
-    revalidate(names).catch(() => {});
-    return;
-  }
-  await revalidate(names);
+  if (fromCache) emit('change');
+  const missing = names.filter((n) => !files.has(n));
+  const old = names.filter((n) => files.has(n) && !pending.has(n) && Date.now() - (checked.get(n) || 0) > FRESH);
+  revalidate(old).catch(() => {}); // what is already here is checked in the background
+  await revalidate(missing); // only what is not here yet is waited for
 }
 
 // The files the open page uses: the only ones the regular check asks about.
