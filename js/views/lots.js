@@ -88,18 +88,18 @@ export function render(el, ctx) {
     const head = (k) => h('th', { scope: 'col' }, t(k));
     return h('div', { class: 'lot-schools' },
       h('table', { class: 'lot-table' },
-        h('thead', null, h('tr', null, head('lots.school'), head('lots.caza'), head('lots.damage'), head('lots.schoolStatus'))),
+        h('thead', null, h('tr', null, head('lots.school'), head('lots.caza'), store.can('damage') ? head('lots.damage') : null, head('lots.schoolStatus'))),
         h('tbody', null, rows.slice(0, most).map(({ cerd, a }) => {
           const s = store.school(cerd), damage = store.damageOf(s);
           return h('tr', null,
             h('td', null, h('a', { href: '#/school/' + encodeURIComponent(cerd), 'data-focus': `s-${key}-${cerd}` }, s ? arabic(s.name, 'b') : ready ? h('b', null, t('tracker.noMatchTitle')) : pendingName()),
               h('small', null, t('tracker.cerd', { cerd }))),
             h('td', { 'data-label': t('lots.caza') }, s?.caza ? arabic(s.caza) : h('span', { class: 'quiet' }, t('lots.none'))),
-            h('td', { 'data-label': t('lots.damage') }, damage ? t('today.damage.' + damage.toLowerCase()) : h('span', { class: 'quiet' }, t('today.damage.missing'))),
+            store.can('damage') ? h('td', { 'data-label': t('lots.damage') }, damage ? t('today.damage.' + damage.toLowerCase()) : h('span', { class: 'quiet' }, t('today.damage.missing'))) : null,
             h('td', { 'data-label': t('lots.schoolStatus') }, text(a.status) || h('span', { class: 'quiet' }, t('lots.none'))));
         }))),
       rows.length > most ? h('p', { class: 'listfoot' }, h('span', { class: 'quiet' }, t('lots.showing', { shown: number(most), total: number(rows.length) })),
-        most < 300 ? button(t('lots.more'), { 'data-focus': 'more-' + key, onclick: () => { shown.set(key, most + 50); draw(); } }) : null) : null);
+        most < 300 ? button(t('lots.more'), { 'data-focus': 'more-' + key, onclick: () => guard.leave(() => { shown.set(key, most + 50); draw(); }) }) : null) : null);
   }
 
   function card({ id, lot, name, rows }) {
@@ -113,7 +113,7 @@ export function render(el, ctx) {
       h('dl', null, ['contractor', 'consultant', 'area', 'cdrNo', 'award', 'deadline', 'notes'].map(fact),
         !text(lot.contractor) && !text(lot.consultant) ? [h('dt', null, t('lots.firm')), h('dd', { class: 'quiet' }, t('lots.none'))] : null),
       h('div', { class: 'lot-actions' },
-        rows.length ? button(show, { 'aria-expanded': String(isOpen), 'data-focus': 'open-' + id, 'aria-label': `${show}, ${name}`, onclick: () => { isOpen ? open.delete(id) : open.add(id); draw(); } })
+        rows.length ? button(show, { 'aria-expanded': String(isOpen), 'data-focus': 'open-' + id, 'aria-label': `${show}, ${name}`, onclick: () => guard.leave(() => { isOpen ? open.delete(id) : open.add(id); draw(); }) })
           : h('span', { class: 'quiet' }, t('lots.noSchools')),
         url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', 'data-focus': 'url-' + id }, text(lot.cdrNo) ? t('lots.tender', { no: lot.cdrNo }) : t('lots.tenderPlain'), h('span', { class: 'sr' }, ', ' + name + ' ' + t('lots.newTab'))) : null,
         ctx.canEdit ? button(t('lots.edit'), { 'data-focus': 'edit-' + id, 'aria-label': `${t('lots.edit')}, ${name}`, onclick: () => edit(id) }) : null),
@@ -136,7 +136,7 @@ export function render(el, ctx) {
     keepFocus(list, () => fill(list,
       !all.length ? empty(t('lots.empty')) : !found.length ? empty(t('lots.noMatch'), button(t('lots.clear'), { onclick: clear })) : found.map(card),
       rest.length ? h('section', { class: 'lot' }, h('h2', null, t('lots.loose', { n: number(rest.length) })), h('p', { class: 'quiet' }, t('lots.looseText')),
-        button(loose ? t('lots.hide') : t('lots.schools', { n: new Set(rest.map((r) => r.cerd)).size }), { 'aria-expanded': String(loose), 'data-focus': 'loose', onclick: () => { loose = !loose; draw(); } }),
+        button(loose ? t('lots.hide') : t('lots.schools', { n: new Set(rest.map((r) => r.cerd)).size }), { 'aria-expanded': String(loose), 'data-focus': 'loose', onclick: () => guard.leave(() => { loose = !loose; draw(); }) }),
         loose ? schools(rest, '_loose') : null) : null));
   }
 
@@ -167,8 +167,7 @@ export function render(el, ctx) {
       if (!Object.keys(set).length) { fill(message, t('lots.nothing')); return; }
       submit.disabled = true;
       try {
-        const { saved } = await store.save([{ file: 'lots', id, set, was }]);
-        if (!saved.length) throw { code: 'server' };
+        await store.saveOrThrow([{ file: 'lots', id, set, was }]);
         close();
         toast(t('lots.saved', { name }), false, { label: t('lots.undo', { name }), run: () => undo(id, name, set, was) });
       } catch (err) {
@@ -193,9 +192,9 @@ export function render(el, ctx) {
   }
   async function undo(id, name, set, was) {
     try {
-      await store.save([{ file: 'lots', id, set: was, was: set }]);
+      await store.saveOrThrow([{ file: 'lots', id, set: was, was: set }]);
       toast(t('lots.undone', { name }));
-    } catch (e) { toast(e.code === 'conflict' ? t('lots.conflict') : e.text || t('errors.server'), true); }
+    } catch (e) { toast(e.code === 'conflict' ? t('edit.undoConflict') : e.text || t('errors.server'), true); }
   }
 
   draw();

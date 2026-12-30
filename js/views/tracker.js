@@ -1,6 +1,6 @@
 // Partner tracker: every partner assignment, filtered, grouped or sorted, with bulk update and CSV export.
 import * as store from '../store.js';
-import { h, add, fill, button, field, select, rail, legend, nextLine, skippedLine, waitText, arabic, number, date, stepName, partnerName, pendingName, empty, toast, csv, download, keepFocus, uncover, invalid, guard } from '../ui.js';
+import { h, add, fill, button, field, select, rail, legend, nextLine, skippedLine, waitText, arabic, number, date, stepName, partnerName, pendingName, empty, toast, csv, download, keepFocus, uncover, invalid, guard, clearToast, partly } from '../ui.js';
 import { openRecord, statusChoice } from './record.js';
 import { t } from '../words.js';
 
@@ -37,6 +37,7 @@ function matches(r) {
 export function render(el, ctx) {
   const admin = ctx.canEdit;
   const selected = new Set();
+  if (!ctx.can('damage')) f.damage = ''; // without it every school would count as not assessed
   let page = 0, rows = [], lost = [], ready = false;
   // Coming from "Check them" on Today: only the steps out of order, nothing else filtered.
   if (ctx.param === 'unrecorded') {
@@ -62,7 +63,7 @@ export function render(el, ctx) {
   };
   const moreBox = h('div', { class: 'filters morefilters', id: 'more-filters', hidden: !more },
     control('status', t('tracker.status'), boxes.status), control('step', t('tracker.nextStepLabel'), boxes.step),
-    control('damage', t('fields.damage'), boxes.damage), control('type', t('fields.type'), boxes.type),
+    ctx.can('damage') ? control('damage', t('fields.damage'), boxes.damage) : null, control('type', t('fields.type'), boxes.type),
     control('skipped', t('tracker.stepOrder'), boxes.skipped), control('days', t('tracker.minDays'), boxes.days, 'input'));
   const moreButton = button(t('common.moreFilters'), { 'aria-expanded': String(more), 'aria-controls': 'more-filters', onclick: () => { more = !more; moreBox.hidden = !more; moreButton.setAttribute('aria-expanded', String(more)); } });
   const filterToggle = button(t('tracker.filters'), { class: 'filter-toggle', 'aria-expanded': 'false', 'aria-controls': 'filter-set', onclick: () => {
@@ -322,11 +323,15 @@ export function render(el, ctx) {
     const message = h('div', { class: 'msg', role: 'alert' });
     const run = async (list, pressed) => {
       pressed.disabled = true;
+      clearToast();
       try {
-        const { saved, failed } = await store.save(list.map(store.reverse));
-        if (failed.length) throw { text: t('tracker.partlySaved', { saved: number(saved.length), failed: number(failed.length) }) };
+        const { saved, failed } = await store.saveOrThrow(list.map(store.reverse));
+        if (failed.length) {
+          line.remove(); // partly put back: what it said is no longer true
+          throw { text: partly({ saved, failed }, true) };
+        }
         // Rows left alone because someone else changed them stay named.
-        if (list.length === changes.length) fill(undoBar); else undo.remove();
+        if (list.length === changes.length) fill(undoBar); else { undo.remove(); line.remove(); }
         toast(t('bulk.undone', { n: saved.length }));
         pressed.remove();
         search.focus();
@@ -336,12 +341,13 @@ export function render(el, ctx) {
         const bad = new Set((e.data?.items || []).map((x) => x.i));
         const rest = list.filter((c, i) => !bad.has(i));
         const other = rest.length && rest.length < list.length ? button(t('bulk.undoOthers', { n: rest.length }), { onclick: () => run(rest, other) }) : null;
-        fill(message, h('p', { class: 'bad' }, t('bulk.undoBlocked', { schools: list.filter((c, i) => bad.has(i)).map((c) => t('tracker.cerd', { cerd: c.cerd })).join(', ') })), other);
+        fill(message, h('p', { class: 'bad' }, bad.size ? t('bulk.undoBlocked', { schools: list.filter((c, i) => bad.has(i)).map((c) => t('tracker.cerd', { cerd: c.cerd })).join(', ') }) : t('bulk.undoConflict')), other);
         other?.focus();
       }
     };
     const undo = button(t('bulk.undo'), { 'data-focus': 'undo', onclick: () => { fill(message); run(changes, undo); } });
-    fill(undoBar, h('p', null, resultText(value, changes.length)), undo,
+    const line = h('p', null, resultText(value, changes.length));
+    fill(undoBar, line, undo,
       button(t('common.close'), { class: 'plain', onclick: () => { fill(undoBar); search.focus(); } }), message);
     return undo;
   }
@@ -445,7 +451,7 @@ export function render(el, ctx) {
         const done = saved.map((i) => changes[i]).filter(Boolean);
         for (const c of done) selected.delete(c.cerd + '|' + c.id);
         if (done.length) next = offerUndo(done, value);
-        if (failed.length) fill(message, h('p', { class: 'bad' }, t('tracker.partlySaved', { saved: number(saved.length), failed: number(failed.length) })));
+        if (failed.length) fill(message, h('p', { class: 'bad' }, t(failed.some((f) => f.error === 'unknown') ? 'tracker.partlyUnknown' : 'tracker.partlySaved', { saved: number(saved.length), failed: number(failed.length), n: failed.length })));
         else { selected.clear(); noteBox.value = ''; typed.done(); picked = false; toast(resultText(value, saved.length)); }
       } catch (e) {
         next = record;

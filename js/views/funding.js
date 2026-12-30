@@ -21,6 +21,9 @@ const alv = (a) => (a.level ? String(a.level) + (/^Partial/.test(a.pkg || '') &&
 
 export function render(el, ctx) {
   let E, chosen = '', indicatorsOpen = false;
+  // An allocation is an assignment: it also needs the right to its side, partners or CDR.
+  const mayAssign = (file) => ctx.canEdit && (store.can('assignments', 2) || store.can(file === 'cdr' ? 'lots' : 'tracker', 2));
+  const mayAllocate = () => mayAssign('partners') || mayAssign('cdr');
   // A value of the wrong kind in the file must not stop the page.
   const tidy = (f) => ({ ...f, ...Object.fromEntries(['donor', 'prog', 'modality', 'status', 'start', 'end', 'geo', 'notes', 'name'].filter((k) => f[k] != null).map((k) => [k, store.str(f[k])])), levels: Array.isArray(f.levels) ? f.levels : [] });
   const openFunds = () => Object.entries(store.file('funds.json')).filter(([, f]) => f && typeof f === 'object').map(([id, f]) => ({ ...tidy(f), id }));
@@ -97,7 +100,7 @@ export function render(el, ctx) {
     chosen = id; page.alloc = 0;
     fill(allocForm); fill(removal);
     keepFocus(el, () => { drawSources(); drawAllocation(); });
-    if (id && ctx.canEdit) allocationForm(null);
+    if (id && mayAllocate()) allocationForm(null);
   }
 
   // ---- add and edit a source (administrators)
@@ -118,6 +121,8 @@ export function render(el, ctx) {
     const submit = h('button', { type: 'submit', class: 'btn primary' }, T(id ? 'save' : 'create'));
     const close = () => { fill(editor); (el.querySelector(id ? `[data-focus="fund-${CSS.escape(id)}"]` : '[data-focus=add-fund]'))?.focus(); };
     const donor = text('donor');
+    // One id for this form: a new source sent again after a lost answer is the same one, not a second.
+    const fid = id || 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     let opened = null; // what the form showed: only what this person changes is sent
     const read = () => Object.fromEntries(FIELDS.map((k) => [k, get[k]()]));
     const changedKeys = (next) => FIELDS.filter((k) => JSON.stringify(opened[k]) !== JSON.stringify(next[k]));
@@ -128,7 +133,6 @@ export function render(el, ctx) {
       if (submit.disabled) return;
       const next = read();
       if (!next.donor) { fill(msg, h('p', { class: 'bad' }, T('needDonor'))); const i = donor.querySelector('input'); invalid(i, msg); i.focus(); return; }
-      const fid = id || 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       let change;
       if (id) {
         const keys = changedKeys(next);
@@ -137,7 +141,7 @@ export function render(el, ctx) {
       } else change = { file: 'funds', id: fid, set: { '': { id: fid, ...Object.fromEntries(Object.entries(next).filter(([, v]) => v !== null)) } }, was: { '': null } };
       submit.disabled = true;
       try {
-        await store.save([change]);
+        await store.saveOrThrow([change]);
         fill(editor);
         chosen = fid;
         data(); drawData();
@@ -169,7 +173,7 @@ export function render(el, ctx) {
   // Cancel with something typed asks first.
   function cancelButton(typed, close) { return button(T('cancel'), { onclick: () => typed.leave(close) }); }
   const undoButton = (label, change, back = store.reverse(change)) => ({ label, run: async () => {
-    try { await store.save([back]); toast(T('undone', { what: label.replace(/^Undo /, '') })); } catch (e) { toast(e.text || t('errors.server'), true); }
+    try { await store.saveOrThrow([back]); toast(T('undone', { what: label.replace(/^Undo /, '') })); } catch (e) { toast(e.code === 'conflict' ? t('edit.undoConflict') : e.text || t('errors.server'), true); }
     data(); drawData();
   } });
 
@@ -197,20 +201,20 @@ export function render(el, ctx) {
         ctx.canEdit ? button(T('edit'), { 'data-focus': 'edit-fund', onclick: () => editFund(f.id) }) : null, button(T('close'), { 'data-focus': 'close-fund', onclick: () => choose('') }))),
       h('p', null, T(g.alloc > env ? 'allocSumOver' : 'allocSum', { env: env ? sc.fullMoney(env) : T('noValue'), alloc: sc.fullMoney(g.alloc), left: sc.fullMoney(env - g.alloc), n: sc.count(g.schools) })),
       env && g.alloc > env ? h('p', { class: 'bad' }, T('over', { sum: sc.fullMoney(g.alloc - env) })) : null,
-      !rows.length ? empty(T('noAlloc')) : h('div', { class: 'results' }, table(T('alloc', { donor: f.donor || f.id }), [[T('school')], [T('lvl')], [T('allocated'), 'num'], [T('impl')], [T('stage')], ...(ctx.canEdit ? [['']] : [])],
+      !rows.length ? empty(T('noAlloc')) : h('div', { class: 'results' }, table(T('alloc', { donor: f.donor || f.id }), [[T('school')], [T('lvl')], [T('allocated'), 'num'], [T('impl')], [T('stage')], ...(mayAllocate() ? [['']] : [])],
         rows.slice(page.alloc * 100, page.alloc * 100 + 100).map(({ s, a }) => h('tr', { role: 'row' },
           cell('', 'school', h('a', { href: '#/school/' + encodeURIComponent(s.cerd) }, s.name ? arabic(s.name, 'b') : h('b', null, T('noName'))), h('small', null, T('cerd', { cerd: s.cerd }), s.caza ? [', ', arabic(s.caza)] : null)),
           cell(T('lvl'), '', T('alv.' + alv(a))), cell(T('allocated'), 'num', +a.amount ? sc.count(+a.amount) : T('noValue')),
           cell(T('impl'), '', (W.funding.impls[a.impl] || a.impl || T('noValue')) + (a.batch != null ? ', ' + T('lot', { b: a.batch, l: a.lot }) : '')), cell(T('stage'), '', a.status || T('noValue')),
-          ctx.canEdit ? cell('', 'acts', button(T('editOne'), { 'data-focus': 'ed-' + s.cerd + a.id, 'aria-label': T('editAria', { cerd: s.cerd }), onclick: () => allocationForm({ cerd: s.cerd, id: a.id }) }),
-            button(T('removeOne'), { class: 'danger', 'data-focus': 'rm-' + s.cerd + a.id, 'aria-label': T('removeAria', { cerd: s.cerd }), onclick: () => askRemove(s.cerd, a.id) })) : null)))),
+          mayAllocate() ? cell('', 'acts', mayAssign(fileOf(s.cerd, a.id)) ? [button(T('editOne'), { 'data-focus': 'ed-' + s.cerd + a.id, 'aria-label': T('editAria', { cerd: s.cerd }), onclick: () => allocationForm({ cerd: s.cerd, id: a.id }) }),
+            button(T('removeOne'), { class: 'danger', 'data-focus': 'rm-' + s.cerd + a.id, 'aria-label': T('removeAria', { cerd: s.cerd }), onclick: () => askRemove(s.cerd, a.id) })] : null) : null)))),
       nav);
   }
   // The assignment the old rules would change: the one from this source, else a CDR one still without a source.
   const fromSource = (f, cerd) => E.assigns(cerd).find((a) => a.fund === f.id) || (f.cdr ? E.assigns(cerd).find((a) => a.impl === 'CDR' && !a.fund) : null);
   function allocationForm(editing) {
     const f = E.byFund.get(chosen);
-    if (!f || !ctx.canEdit) return;
+    if (!f || !mayAllocate()) return;
     fill(removal);
     const old = editing ? E.assigns(editing.cerd).find((a) => a.id === editing.id) : null;
     if (editing && !old) return;
@@ -235,7 +239,7 @@ export function render(el, ctx) {
     const amount = h('input', { inputmode: 'numeric', value: old ? sc.count(+old.amount || 0) : '' });
     const level = select(['', '1p', '1', '2p', '2', '3', '4'].map((k) => [k, T('alv.' + k)]), old ? alv(old) : '');
     // An assignment keeps its side: CDR work stays with CDR.
-    const impls = Object.keys(W.funding.impls).filter((x) => !old || (x === 'CDR') === (old.impl === 'CDR'));
+    const impls = Object.keys(W.funding.impls).filter((x) => (!old || (x === 'CDR') === (old.impl === 'CDR')) && mayAssign(x === 'CDR' ? 'cdr' : 'partners'));
     const impl = select(impls.map((x) => [x, T('impls.' + x)]), old ? old.impl || 'Partner / donor' : f.cdr ? 'CDR' : 'Partner / donor');
     const note = h('input', { dir: 'auto', maxlength: 2000, value: old?.note || '' });
     const opened = { amount: amountOf(amount.value), level: level.value, impl: impl.value, note: note.value };
@@ -264,8 +268,15 @@ export function render(el, ctx) {
       } else {
         const now = fromSource(f, cerd);
         // Someone allocated this school after it was chosen here: show it before replacing it.
-        if (now && now.id !== before?.id) { look(); return say(h('p', { class: 'bad' }, T('justAdded', { sum: sc.fullMoney(+now.amount || 0) }))); }
+        if (now && now.id !== before?.id) {
+          // Already stored as typed here (a save whose answer was lost): nothing left to do.
+          const stored = now.fund === f.id && +now.amount === sum && (now.level ?? null) === levels.level && (!lv || now.pkg === levels.pkg) && now.impl === impl.value && (now.note || '') === note.value.trim();
+          if (!stored) { look(); return say(h('p', { class: 'bad' }, T('justAdded', { sum: sc.fullMoney(+now.amount || 0) }))); }
+          allocationForm(null); allocForm.querySelector('input')?.focus();
+          return toast(T('savedAlloc', { cerd, sum: sc.fullMoney(sum) }));
+        }
         if (before) {
+          if (!mayAssign(fileOf(cerd, before.id))) return say(h('p', { class: 'bad' }, T('otherSide')));
           const next = { fund: f.id, amount: sum, ...levels, note: note.value.trim() || before.note || null };
           if ((impl.value === 'CDR') === (before.impl === 'CDR')) next.impl = impl.value;
           change = update(cerd, before, next);
@@ -274,7 +285,7 @@ export function render(el, ctx) {
       if (!Object.keys(change.set).length) return say(h('p', null, T('nothing')));
       submit.disabled = true;
       try {
-        await store.save([change]);
+        await store.saveOrThrow([change]);
         data(); drawData(); allocationForm(null);
         allocForm.querySelector('input')?.focus();
         // The amount now stored: not the form's, when only something else was changed.
@@ -322,7 +333,7 @@ export function render(el, ctx) {
       const back = whole ? { ...change, set: { '': Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== null && k !== 'by' && k !== 'updatedAt')) }, was: { '': null } } : store.reverse(change);
       pressed.disabled = true;
       try {
-        await store.save([change]);
+        await store.saveOrThrow([change]);
         fill(removal); data(); drawData();
         el.querySelector('[data-focus=close-fund]')?.focus();
         toast(T(whole ? 'deleted' : 'removedAlloc', who), false, undoButton(T(whole ? 'undoDelete' : 'undoRemove', who), change, back));

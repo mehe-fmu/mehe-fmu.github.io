@@ -1,11 +1,11 @@
-// One school: everything recorded about it, edited section by section.
+// One school: a tab for each area the person may see, each edited on its own. Addresses: #/school/<cerd>/<area>.
 import * as store from '../store.js';
 import { h, fill, button, field, rail, legend, nextLine, skippedLine, waitText, arabic, date, number, empty, toast, keepFocus, assignedName, stepName, named, shownValue, editPanel, openPanel, saveWithUndo, guard } from '../ui.js';
 import { openRecord } from './record.js';
 import { api } from '../api.js';
 import { t, addWords } from '../words.js';
 import words from '../words/school.js';
-import { FIELDS, SECTIONS_UI, GOVERNORATES, fieldById, valueOf, pathOf, targetOf, blank, mirrors, suggestions, shelterNow } from '../fields.js';
+import { FIELDS, GOVERNORATES, fieldById, valueOf, pathOf, targetOf, blank, mirrors, suggestions, shelterNow } from '../fields.js';
 
 addWords(words);
 
@@ -18,6 +18,22 @@ const IMPL = ['Partner / donor', 'CDR', 'MEHE direct'];
 const A_FIELDS = [['entity', 'text'], ['impl', 'select'], ['status', 'select'], ['scope', 'text'], ['amount', 'money'], ['date', 'date'], ['fund', 'text'], ['contractor', 'text'],
   ['cat', 'text'], ['level', 'text'], ['batch', 'text'], ['lot', 'text'], ['pkg', 'text'], ['supervisor', 'text'], ['tenderNo', 'text'], ['tenderUrl', 'link'], ['note', 'longtext']];
 
+// Partner and CDR assignments of a school may be changed with "assignments", or with the page they belong to.
+const mayAssign = (file) => store.can('assignments', 2) || store.can(file === 'cdr' ? 'lots' : 'tracker', 2);
+const implOptions = () => IMPL.filter((i) => mayAssign(i === 'CDR' ? 'cdr' : 'partners'));
+// The tabs, and the ones that show every field, also the empty ones: they are inventories.
+const TABS = ['overview', 'identity', 'buildings', 'rooms', 'wash', 'energy', 'damage', 'shelter', 'students', 'equipment', 'works', 'costs', 'notes', 'assignments', 'history'];
+const EVERY = ['rooms', 'wash', 'energy'];
+// Headings inside a tab. A field that is in no list comes under the group without a list.
+const GROUPS = {
+  rooms: [['rooms', ['floors', 'rm_class', 'rm_lab', 'rm_teachers', 'rm_admin', 'rm_bath', 'rm_bath_acc', 'lab']], ['playgrounds', ['pg_covered', 'pg_open']]],
+  energy: [['generator', ['gen', 'gen_kva', 'gen_state', 'gen_by', 'gen_date', 'generator']], ['solar', ['solar', 'solarSurvey', 'solarType', 'solar_kwp', 'solar_kwh', 'solar_state', 'solar_by', 'solar_date']],
+    ['water', ['ro', 'ro_lph', 'ro_state', 'ro_by', 'ro_date', 'water_src', 'water_m3', 'drink_points']], ['otherEnergy', null]],
+  students: [['current', ['students', 'students_am', 'students_pm', 'students_src']], ['sheet', ['sheet_am', 'sheet_pm']], ['other', null]],
+};
+// Which tab an older record of the old dashboard belongs to, by its path.
+const olderTab = (path) => (/^tenure(\.|$)/.test(path) ? 'buildings' : /^(rooms(\.|$)|facilities\.lab$)/.test(path) ? 'rooms'
+  : /^(infra\.gen|facilities\.(solar|kw))/.test(path) ? 'energy' : 'equipment');
 const rowsOf = (cerd) => [...store.assignments(), ...store.cdrAssignments()].filter((r) => r.cerd === cerd).map((r) => ({ ...r, p: store.progress(r.a) }));
 const nameOf = (cerd) => named(store.school(cerd), cerd);
 const sectionTitle = (id) => t('sections.' + id);
@@ -44,9 +60,9 @@ function display(f, v) {
 export function openSection(cerd, section, restore, opener) {
   const school = store.school(cerd);
   if (!school) return;
-  const list = fieldsOf(section).filter((f) => !f.alias || !blank(valueOf(f, school))).filter((f) => !(f.readonly && blank(valueOf(f, school))) && !(f.readonly && f.file === 'facts'));
+  const list = fieldsOf(section).filter((f) => store.can(f.area, 2)).filter((f) => !f.alias || !blank(valueOf(f, school))).filter((f) => !(f.readonly && blank(valueOf(f, school))) && (f.id === 'students' || !(f.readonly && f.file === 'facts')));
   const said = { section: sectionTitle(section), name: nameOf(cerd) };
-  editPanel({
+  const { parts } = editPanel({
     title: t('school.editSection', said), name: school.name, opener, restore,
     reopen: (typed) => openSection(cerd, section, typed),
     said: t('school.saved', said), undone: t('school.undone', said),
@@ -64,6 +80,13 @@ export function openSection(cerd, section, restore, opener) {
       });
     }),
   });
+  // The total follows morning and afternoon while they are typed.
+  const [total, am, pm] = ['students', 'students_am', 'students_pm'].map((key) => parts.find((p) => p.f.key === key)?.input);
+  if (!total || !am || !pm) return;
+  const add = () => { total.value = store.totalStudents({ students_am: am.value, students_pm: pm.value, students: school.students_stored }) ?? ''; };
+  am.addEventListener('input', add);
+  pm.addEventListener('input', add);
+  add();
 }
 
 // ---- the school's folder
@@ -94,8 +117,8 @@ export function addAssignment(cerd, restore, opener) {
     reopen: (typed) => addAssignment(cerd, typed),
     fields: A_FIELDS.map(([id, type]) => aField([id, type], {
       required: id === 'entity' || id === 'impl' || id === 'status',
-      options: type === 'select' ? options(id) : null,
-      value: id === 'impl' ? IMPL[0] : id === 'status' ? 'Assigned' : null,
+      options: type === 'select' ? (id === 'impl' ? implOptions() : options(id)) : null,
+      value: id === 'impl' ? implOptions()[0] : id === 'status' ? 'Assigned' : null,
       suggest: id === 'entity' ? partnersKnown() : null,
     })),
     build: (values) => {
@@ -182,6 +205,8 @@ function moveAll(cerd, ctx, opener) {
 }
 
 // ---- a new school
+// Stored exactly as typed: the same save sent again. The server decides whether it is.
+const sameSchool = (s, typed) => Object.entries(typed).every(([k, v]) => s[k] === v);
 export function addSchool({ cerd = '', restore, opener } = {}) {
   const cazas = [...new Set([...store.schoolsById().values()].map((s) => s.caza).filter(Boolean))].sort(store.compare);
   let made = '';
@@ -195,7 +220,7 @@ export function addSchool({ cerd = '', restore, opener } = {}) {
       { key: 'caza', type: 'text', label: t('labels.caza'), suggest: cazas, required: true },
       { key: 'type', type: 'select', label: t('labels.type'), options: fieldById.get('type').options, value: 'School', required: true },
     ],
-    check: ({ cerd: c }) => (!/^(?=.*\d)[A-Za-z0-9]{1,12}$/.test(c) ? { cerd: t('errors.cerd') } : store.school(c) ? { cerd: t('errors.existsSchool') } : null),
+    check: ({ cerd: c, ...fact }) => (!/^(?=.*\d)[A-Za-z0-9]{1,12}$/.test(c) ? { cerd: t('errors.cerd') } : store.school(c) && !sameSchool(store.school(c), fact) ? { cerd: t('errors.existsSchool') } : null),
     errors: { conflict: ['cerd', t('errors.existsSchool')], exists: ['cerd', t('errors.existsSchool')], cerd: ['cerd'], area: ['caza'] },
     build: ({ cerd: c, ...fact }) => { made = c; return [{ file: 'facts', cerd: c, set: { '': fact }, was: { '': null } }]; },
     saved: (values) => {
@@ -207,10 +232,13 @@ export function addSchool({ cerd = '', restore, opener } = {}) {
 }
 
 export function render(el, ctx) {
-  const cerd = ctx.param, admin = ctx.canEdit;
-  const opened = new Set(); // sections with their empty fields shown
-  const history = h('section', { class: 'sec', id: 'sec-history' });
+  const cerd = ctx.param, admin = ctx.admin;
+  let tab = TABS.includes(ctx.tab) ? ctx.tab : 'overview';
+  const opened = new Set(); // tabs with their empty fields shown
+  const past = h('section', { class: 'sec', id: 'sec-history' });
   el.className = 'page school';
+  const visible = (id) => (id === 'overview' || (id === 'history' ? admin : id === 'identity' ? store.can('identity') || store.can('phones') : store.can(id)));
+  const hrefOf = (id) => '#/school/' + encodeURIComponent(cerd) + (id === 'overview' ? '' : '/' + id);
 
   function assignmentCard(r) {
     const a = r.raw;
@@ -226,7 +254,7 @@ export function render(el, ctx) {
           const s = r.a.track[k];
           return h('li', null, stepName(k) + ': ' + (s.na ? t('panel.notNeeded') : s.d ? date(s.d) : t('common.noDate')), s.by ? [', ', arabic(s.by)] : null, s.n ? [', ', arabic(s.n)] : null);
         }))),
-      admin ? h('div', { class: 'actions' },
+      mayAssign(r.file) ? h('div', { class: 'actions' },
         button(t('tracker.recordStep'), { class: 'primary', 'data-rec': r.key, 'data-focus': 'rec-' + r.key, 'aria-label': t('panel.recordFor', { school: r.school?.name || '', partner: who, cerd }), onclick: (e) => openRecord(r.key, e.currentTarget) }),
         button(t('school.edit'), { 'data-focus': 'edit-' + r.key, 'aria-label': t('school.editOf', { partner: who }), onclick: (e) => editAssignment(r.key, null, e.currentTarget) }),
         button(t('school.remove'), { class: 'danger', 'data-focus': 'del-' + r.key, 'aria-label': t('school.removeOf', { partner: who }), onclick: (e) => removeAssignment(r, e.currentTarget) })) : null);
@@ -236,9 +264,19 @@ export function render(el, ctx) {
     const known = rows.filter((r) => Number(r.raw.amount) > 0);
     return h('section', { class: 'sec', id: 'sec-assignments' },
       h('div', { class: 'sec-head' }, h('h2', { tabindex: '-1' }, t('school.assignments')),
-        admin ? button(t('school.add'), { class: 'primary', 'data-focus': 'add-assignment', onclick: (e) => addAssignment(cerd, null, e.currentTarget) }) : null),
+        implOptions().length ? button(t('school.add'), { class: 'primary', 'data-focus': 'add-assignment', onclick: (e) => addAssignment(cerd, null, e.currentTarget) }) : null),
       rows.length ? [legend(), h('ul', { class: 'assigns' }, rows.map(assignmentCard))] : h('p', { class: 'quiet' }, t('school.noAssignments')),
       known.length ? h('p', { class: 'quiet' }, t('school.partnerSum', { sum: '$' + number(known.reduce((s, r) => s + Number(r.raw.amount), 0)), n: known.length, total: rows.length })) : null);
+  }
+
+  // On the Overview: one line per assignment.
+  function assignmentsShort(rows) {
+    if (!store.can('assignments') && !store.can('tracker')) return null;
+    return h('section', { class: 'sec' },
+      h('div', { class: 'sec-head' }, h('h2', null, t('school.overviewAssignments'))),
+      rows.length ? h('ul', { class: 'short' }, rows.map((r) => h('li', null, h('b', { dir: 'auto' }, assignedName(r.a)), h('span', { class: 'quiet' }, r.a.status), nextLine(r.p), waitText(r.a, r.p))))
+        : h('p', { class: 'quiet' }, t('school.noAssignments')),
+      store.can('assignments') ? h('p', null, h('a', { href: hrefOf('assignments') }, t('school.allAssignments'))) : null);
   }
 
   // A list of small records: assessments and works.
@@ -251,10 +289,10 @@ export function render(el, ctx) {
   // One button for the school's folder, with the assessment reports beside it.
   function folder(school) {
     const href = folderOf(school);
-    const reports = (Array.isArray(school.assess) ? school.assess : []).filter((a) => https(a?.link));
+    const reports = (store.can('damage') && Array.isArray(school.assess) ? school.assess : []).filter((a) => https(a?.link));
     return h('div', { class: 'docs' },
       href ? out(href, t('school.folder'), 'btn primary') : [h('span', { class: 'quiet' }, t('school.noFolder')),
-        admin && !folderBase() ? button(t('school.addLink'), { 'data-focus': 'add-link', onclick: (e) => addLink(cerd, null, e.currentTarget) }) : null],
+        store.can('identity', 2) && !folderBase() ? button(t('school.addLink'), { 'data-focus': 'add-link', onclick: (e) => addLink(cerd, null, e.currentTarget) }) : null],
       reports.map((a, i) => out(a.link, t('school.report', { n: i + 1, who: a.consultant || '' }).trim(), 'btn')));
   }
   // Set by hand, or worked out from the recorded data: the value Priorities and the map use.
@@ -262,42 +300,55 @@ export function render(el, ctx) {
     const status = shelterNow(school), hand = !blank(valueOf(fieldById.get('shelterNow'), school));
     return [status || t('common.notRecorded'), status ? h('span', { class: 'quiet' }, ' (' + t(hand ? 'school.byHand' : 'school.fromData') + ')') : null];
   }
+  function item(f, school) {
+    const v = valueOf(f, school);
+    if (f.id === 'shelterNow') return h('div', null, h('dt', null, f.label), h('dd', null, shelterCell(school)));
+    if (f.type === 'list' && Array.isArray(v) && v.length) return recordList(f, v);
+    const unit = f.unit && f.type !== 'money' && f.unit !== '\u00b0' && typeof v === 'number' ? ' ' + f.unit : null;
+    return h('div', { class: f.type === 'longtext' || (typeof v === 'string' && v.length > 60) ? 'wide' : null }, h('dt', null, f.label),
+      h('dd', { class: blank(v) ? 'quiet' : null }, blank(v) ? f.emptyLabel || t('common.notRecorded') : [display(f, v), unit]));
+  }
 
   function sectionBlock(id, school) {
-    const list = fieldsOf(id).filter((f) => f.id !== 'cerd' && !(f.alias && blank(valueOf(f, school))) && !(f.readonly && blank(valueOf(f, school))));
+    const mine = fieldsOf(id).filter((f) => store.can(f.area) && f.id !== 'cerd');
+    const list = mine.filter((f) => !((f.alias || f.readonly) && blank(valueOf(f, school))));
     const have = list.filter((f) => f.id === 'shelterNow' || !blank(valueOf(f, school)));
-    const missing = list.length - have.length, all = opened.has(id);
-    const items = (all ? list : have).map((f) => {
-      const v = valueOf(f, school);
-      if (f.id === 'shelterNow') return h('div', null, h('dt', null, f.label), h('dd', null, shelterCell(school)));
-      if (f.type === 'list' && Array.isArray(v) && v.length) return recordList(f, v);
-      return h('div', { class: f.type === 'longtext' || (typeof v === 'string' && v.length > 60) ? 'wide' : null }, h('dt', null, f.label),
-        h('dd', { class: blank(v) ? 'quiet' : null }, blank(v) ? f.emptyLabel || t('common.notRecorded') : display(f, v)));
-    });
+    const every = EVERY.includes(id), all = every || opened.has(id), shown = all ? list : have;
+    const missing = every ? 0 : list.length - have.length;
+    const groups = GROUPS[id];
+    let body;
+    if (!shown.length) body = h('p', { class: 'quiet' }, t('school.nothing'));
+    else if (!groups) body = h('dl', { class: 'kv' }, shown.map((f) => item(f, school)));
+    else {
+      const listed = new Set(groups.flatMap(([, ids]) => ids || []));
+      body = groups.map(([name, ids]) => {
+        const some = ids ? ids.map((k) => shown.find((f) => f.id === k)).filter(Boolean) : shown.filter((f) => !listed.has(f.id));
+        return some.length ? [h('h3', { class: 'group-head' }, t('school.groups.' + name)), h('dl', { class: 'kv' }, some.map((f) => item(f, school)))] : null;
+      });
+    }
     return h('section', { class: 'sec', id: 'sec-' + id },
       h('div', { class: 'sec-head' }, h('h2', { tabindex: '-1' }, sectionTitle(id)),
-        admin ? button(t('school.edit'), { 'data-focus': 'sec-' + id, 'aria-label': t('school.editSection', { section: sectionTitle(id) }), onclick: (e) => openSection(cerd, id, null, e.currentTarget) }) : null),
-      items.length ? h('dl', { class: 'kv' }, items) : h('p', { class: 'quiet' }, t('school.nothing')),
+        mine.some((f) => !f.readonly && store.can(f.area, 2)) ? button(t('school.edit'), { 'data-focus': 'sec-' + id, 'aria-label': t('school.editSection', { section: sectionTitle(id) }), onclick: (e) => openSection(cerd, id, null, e.currentTarget) }) : null),
+      body,
       missing ? button(all ? t('school.hideEmpty') : t('school.showEmpty', { n: missing }), { class: 'plain', 'aria-expanded': String(all), 'data-focus': 'empty-' + id,
         onclick: () => { all ? opened.delete(id) : opened.add(id); draw(); } }) : null);
   }
 
   // What the old dashboard recorded and no field holds: shown as it is, so that nothing seems lost.
   let olderOpen = false;
-  function older() {
+  function older(id) {
     const record = store.file('records.json')[cerd], lines = [];
     const words = (k) => (/^\d+$/.test(k) ? String(Number(k) + 1) : k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim());
-    const walk = (v, path) => {
-      if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (!/^(_?by|_?at|updatedAt|uid)$/.test(k)) walk(x, [...path, words(k)]); }
-      else if (!blank(v)) lines.push([path.join(', '), typeof v === 'boolean' ? t(v ? 'common.yes' : 'common.no') : String(v)]);
+    const walk = (v, path, keys) => {
+      if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (!/^(_?by|_?at|updatedAt|uid)$/.test(k)) walk(x, [...path, words(k)], [...keys, k]); }
+      else if (!blank(v) && olderTab(keys.join('.')) === id) lines.push([path.join(', '), typeof v === 'boolean' ? t(v ? 'common.yes' : 'common.no') : String(v)]);
     };
-    for (const key of ['tenure', 'facilities', 'infra', 'rooms']) walk(record?.[key], [key[0].toUpperCase() + key.slice(1)]);
+    for (const key of ['tenure', 'facilities', 'infra', 'rooms']) walk(record?.[key], [key[0].toUpperCase() + key.slice(1)], [key]);
     if (!lines.length) return null;
     return h('details', { class: 'sec older', open: olderOpen, ontoggle: (e) => { olderOpen = e.currentTarget.open; } },
       h('summary', { 'data-focus': 'older' }, t('school.older', { n: lines.length })),
       h('ul', null, lines.map(([name, value]) => h('li', null, name + ': ', arabic(value)))));
   }
-
   // ---- history (administrators)
   const fieldLabel = (c) => {
     if (c.path === '') return t(c.file === 'facts' ? 'school.hCreated' : c.new === null ? 'school.hRemoved' : 'school.hAdded');
@@ -325,63 +376,107 @@ export function render(el, ctx) {
     try {
       const res = await api('/history?cerd=' + encodeURIComponent(cerd));
       const list = Array.isArray(res?.history) ? res.history : [];
-      fill(history, h('div', { class: 'sec-head' }, h('h2', { tabindex: '-1' }, t('school.history'))),
+      fill(past, h('div', { class: 'sec-head' }, h('h2', { tabindex: '-1' }, t('school.history'))),
         list.length ? h('ol', { class: 'history' }, list.map((e) => h('li', null,
           h('p', null, h('b', null, e.at ? new Date(e.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''), ' ', h('span', { dir: 'auto' }, e.name || t('school.someone'))),
           e.text ? h('p', { dir: 'auto' }, e.text) : h('ul', null, (e.changes || []).map((c) => h('li', { dir: 'auto' },
             c.path === '' ? fieldLabel(c) + (c.new ? ': ' + said(c.new) : c.old ? ': ' + said(c.old) : '')
               : t('school.hChange', { field: fieldLabel(c), old: '\u2068' + saidOf(c, c.old) + '\u2069', new: '\u2068' + saidOf(c, c.new) + '\u2069' }))))))) : h('p', { class: 'quiet' }, t('school.noHistory')),
         h('p', { class: 'hint' }, t('school.historyMore')));
-      history.querySelector('h2').focus();
+      past.querySelector('h2').focus();
     } catch (e) { more.disabled = false; toast(e.text || t('errors.server'), true); }
   }
   if (admin) {
     const show = button(t('school.showHistory'), { onclick: () => showHistory(show) });
-    fill(history, h('div', { class: 'sec-head' }, h('h2', null, t('school.history'))), show);
+    fill(past, h('div', { class: 'sec-head' }, h('h2', null, t('school.history'))), show);
   }
 
   const back = () => h('p', { class: 'back' }, h('a', { href: '#/list' }, t('school.all')));
 
   function orphan(rows) {
-    fill(el, back(), h('h1', null, rows.length ? t('school.orphanTitle') : t('tracker.cerd', { cerd })),
-      rows.length ? [h('p', null, t(admin ? 'school.orphanText' : 'school.orphanView', { cerd })),
-        admin ? h('div', { class: 'actions' }, button(t('school.create'), { class: 'primary', 'data-focus': 'create', onclick: (e) => addSchool({ cerd, opener: e.currentTarget }) }),
-          button(t('school.move'), { 'data-focus': 'move', onclick: (e) => moveAll(cerd, ctx, e.currentTarget) })) : null,
-        assignmentsBlock(rows)]
+    const move = mayAssign('partners') && mayAssign('cdr');
+    const seen = store.can('assignments') || store.can('tracker') ? rows : [];
+    fill(el, back(), h('h1', null, seen.length ? t('school.orphanTitle') : t('tracker.cerd', { cerd })),
+      seen.length ? [h('p', null, t(admin ? 'school.orphanText' : 'school.orphanView', { cerd })),
+        h('div', { class: 'actions' }, admin ? button(t('school.create'), { class: 'primary', 'data-focus': 'create', onclick: (e) => addSchool({ cerd, opener: e.currentTarget }) }) : null,
+          move ? button(t('school.move'), { 'data-focus': 'move', onclick: (e) => moveAll(cerd, ctx, e.currentTarget) }) : null),
+        assignmentsBlock(seen)]
         : empty(t('school.notFound', { cerd }), admin ? button(t('school.addSchool'), { 'data-focus': 'create', onclick: (e) => addSchool({ cerd, opener: e.currentTarget }) }) : null));
+  }
+
+  function overview(school, rows) {
+    const record = store.file('records.json')[cerd];
+    const damage = store.damageOf(school).toLowerCase();
+    // [area needed to see it, label, value]
+    const glance = [
+      ['damage', t('fields.damage'), damage ? [h('i', { class: 'swatch dmg-' + damage, 'aria-hidden': 'true' }), t('today.damage.' + damage)] : t('today.damage.missing')],
+      ['buildings', t('labels.own'), shownValue(fieldById.get('own'), record?.tenure?.own || school.own)],
+      [null, t('labels.status'), school.status],
+      ['shelter', t('labels.shelterNow'), store.can('shelter') ? shelterNow(school) : null],
+      ['students', t('labels.students'), blank(school.students) ? null : shownValue({ type: 'int' }, school.students)],
+      [store.can('tracker') ? 'tracker' : 'assignments', t('school.assignedTo'), rows.length ? [...new Set(rows.map((r) => assignedName(r.a)))].join(', ') : t('school.nobody')],
+    ].filter(([area]) => !area || store.can(area));
+    return [
+      folder(school),
+      h('dl', { class: 'glance', 'aria-label': t('school.glance') }, glance.map(([, k, v]) => h('div', null, h('dt', null, k), h('dd', { dir: 'auto', class: blank(v) || v === t('common.notRecorded') ? 'quiet' : null }, blank(v) ? t('common.notRecorded') : v)))),
+      school.x?.merged_with ? h('p', null, t('labels.merged_with') + ': ', display(fieldById.get('x.merged_with'), school.x.merged_with)) : null,
+      assignmentsShort(rows),
+    ];
+  }
+
+  // Arrow keys, Home and End move along the tabs; Enter or Space opens the one that has the focus.
+  function tabKeys(e) {
+    const all = [...e.currentTarget.parentNode.children], at = all.indexOf(e.currentTarget);
+    const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (e.key === ' ') { e.preventDefault(); e.currentTarget.click(); }
+    if (to === undefined) return;
+    e.preventDefault();
+    all[(to + all.length) % all.length].focus();
+  }
+  function tabList() {
+    const shown = TABS.filter(visible);
+    return h('div', { class: 'stabs', role: 'tablist', 'aria-label': t('school.tabsLabel') }, shown.map((id) => h('a', {
+      role: 'tab', id: 'tab-' + id, href: hrefOf(id), 'aria-selected': String(id === tab), 'aria-controls': 'school-panel',
+      tabindex: id === tab || (!shown.includes(tab) && id === 'overview') ? '0' : '-1', 'data-focus': 'tab-' + id, onkeydown: tabKeys,
+    }, t('school.tabs.' + id))));
+  }
+  // On a phone the tabs are one row that scrolls: the open one is brought into view.
+  function showTab() {
+    const row = el.querySelector('.stabs'), on = row?.querySelector('[aria-selected=true]');
+    if (on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  }
+
+  function panel(school, rows) {
+    if (!visible(tab)) return empty(t('states.noPermission'));
+    if (tab === 'overview') return overview(school, rows);
+    if (tab === 'assignments') return assignmentsBlock(rows);
+    if (tab === 'history') return past;
+    return [sectionBlock(tab, school), older(tab)];
   }
 
   function draw() {
     const school = store.school(cerd), rows = rowsOf(cerd);
     keepFocus(el, () => {
       if (!school) return orphan(rows);
-      document.title = (school.name || cerd) + ' · MEHE FMU';
-      const record = store.file('records.json')[cerd];
-      const glance = [
-        [t('fields.damage'), store.damageOf(school) ? [h('i', { class: 'swatch dmg-' + store.damageOf(school).toLowerCase(), 'aria-hidden': 'true' }), t('today.damage.' + store.damageOf(school).toLowerCase())] : t('today.damage.missing')],
-        [t('labels.own'), shownValue(fieldById.get('own'), record?.tenure?.own || school.own)],
-        [t('labels.status'), school.status],
-        [t('labels.shelterNow'), shelterNow(school)],
-        [t('labels.students'), blank(school.students) ? null : shownValue({ type: 'int' }, school.students)],
-        [t('school.assignedTo'), rows.length ? [...new Set(rows.map((r) => assignedName(r.a)))].join(', ') : t('school.nobody')],
-      ];
-      const sections = SECTIONS_UI.filter((s) => s.id !== 'phones');
+      document.title = (school.name || cerd) + (tab === 'overview' ? '' : ', ' + t('school.tabs.' + tab)) + ' · MEHE FMU';
       fill(el,
         back(),
         arabic(school.name || t('tracker.cerd', { cerd }), 'h1'),
         h('p', { class: 'place' }, t('tracker.cerd', { cerd }), [school.town, school.caza, school.gov].filter(Boolean).map((x) => [', ', arabic(x)]), school.type ? ', ' + school.type : null),
-        folder(school),
-        h('dl', { class: 'glance', 'aria-label': t('school.glance') }, glance.map(([k, v]) => h('div', null, h('dt', null, k), h('dd', { dir: 'auto', class: blank(v) || v === t('common.notRecorded') ? 'quiet' : null }, blank(v) ? t('common.notRecorded') : v)))),
-        school.x?.merged_with ? h('p', null, t('labels.merged_with') + ': ', display(fieldById.get('x.merged_with'), school.x.merged_with)) : null,
-        h('nav', { class: 'jump', 'aria-label': t('school.jump') }, [{ id: 'assignments' }, ...sections, ...(admin ? [{ id: 'history' }] : [])].map((s) => button(
-          s.id === 'assignments' ? t('school.assignments') : s.id === 'history' ? t('school.history') : sectionTitle(s.id), {
-            class: 'plain', onclick: () => { const x = el.querySelector('#sec-' + s.id); x.scrollIntoView({ block: 'start' }); x.querySelector('h2').focus({ preventScroll: true }); } }))),
-        assignmentsBlock(rows),
-        sections.map((s) => sectionBlock(s.id, school)),
-        older(),
-        admin ? history : null);
+        tabList(),
+        h('div', { id: 'school-panel', role: 'tabpanel', 'aria-labelledby': visible(tab) ? 'tab-' + tab : null }, panel(school, rows)));
     });
+    showTab();
   }
   draw();
-  return { update: draw };
+  return {
+    update: draw,
+    // Another tab of this school (core.js calls this instead of drawing the page again).
+    go(next) {
+      tab = TABS.includes(next) ? next : 'overview';
+      draw();
+      // A link inside the tab that was left is gone: the focus goes to the tab that is now open.
+      if (!el.contains(document.activeElement)) el.querySelector('[role=tab][aria-selected=true]')?.focus({ preventScroll: true });
+    },
+  };
 }

@@ -84,7 +84,7 @@ export function render(el, ctx) {
             }) : null,
             h('a', { href: '#/tracker' }, t('today.openTracker'))));
       }
-      if (ready) drawFacts(); else fill(facts, h('h2', null, t('today.damageCost')), loading(t('today.damageCost'), 2));
+      if (ready) drawFacts(); else fill(facts, ctx.can('damage') || ctx.can('costs') ? [h('h2', null, t('today.damageCost')), loading(t('today.damageCost'), 2)] : null);
     });
   }
   function choose(id) {
@@ -107,12 +107,13 @@ export function render(el, ctx) {
     const partsOnly = schools.filter((s) => !has(s.c_total) && ['c_war', 'c_func', 'c_bbb'].some((k) => has(s[k]))).length;
     const damaged = schools.length - counts.None - counts[''];
     const swatch = (cls, n) => h('li', null, h('i', { class: 'dmg-' + cls, 'aria-hidden': 'true' }), t('today.damage.' + cls) + ' ' + number(n));
+    const sees = ctx.can('damage'), costs = ctx.can('costs'); // a hidden value is not counted as missing
     fill(facts,
-      h('h2', null, t('today.damageCost')),
-      h('p', null, t('today.damagedCount', { n: number(damaged), total: number(schools.length), none: number(counts.None), missing: number(counts['']) })),
-      h('ul', { class: 'dmg' }, store.DAMAGE.map((d) => swatch(d.toLowerCase(), counts[d])), swatch('missing', counts[''])),
-      h('p', null, t('today.costLine', total)),
-      partsOnly ? h('p', { class: 'quiet' }, t('today.costParts', { n: number(partsOnly) })) : null,
+      sees || costs ? h('h2', null, t('today.damageCost')) : null,
+      sees ? [h('p', null, t('today.damagedCount', { n: number(damaged), total: number(schools.length), none: number(counts.None), missing: number(counts['']) })),
+      h('ul', { class: 'dmg' }, store.DAMAGE.map((d) => swatch(d.toLowerCase(), counts[d])), swatch('missing', counts['']))] : null,
+      costs ? h('p', null, t('today.costLine', total)) : null,
+      costs && partsOnly ? h('p', { class: 'quiet' }, t('today.costParts', { n: number(partsOnly) })) : null,
       h('p', null, amountsNow));
   }
 

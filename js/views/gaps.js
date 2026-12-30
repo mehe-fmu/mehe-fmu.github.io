@@ -3,7 +3,7 @@ import { addWords, t, W } from '../words.js';
 import words from '../words/gaps.js';
 import * as store from '../store.js';
 import { request } from '../api.js';
-import { FIELDS } from '../fields.js';
+import { FIELDS, areaOf } from '../fields.js';
 import { h, fill, button, field, select, arabic, number, date, empty, loading, toast, keepFocus, invalid, guard as guardForm } from '../ui.js';
 
 addWords(words);
@@ -11,7 +11,15 @@ export const needs = ['facts'];
 export const later = ['partners', 'cdr', 'phones'];
 export const css = ['gaps'];
 
-const KINDS = ['suspicious_date', 'moved_far', 'far_from_caza', 'legal_vs_own', 'sheet_changed'];
+// 'other' takes every kind not named here, so that no entry disappears.
+const KINDS = ['suspicious_date', 'moved_far', 'far_from_caza', 'legal_vs_own', 'sheet_changed', 'students', 'other'];
+const kindOf = (entry) => (KINDS.includes(entry.kind) ? entry.kind : 'other');
+// An entry shows values: it is for those who see their areas (the server's rule). An unknown field: administrators only.
+const KIND_AREAS = { legal_vs_own: ['identity', 'buildings'], moved_far: ['identity'], far_from_caza: ['identity'] };
+const sees = (entry) => [...(Object.hasOwn(KIND_AREAS, entry.kind) ? KIND_AREAS[entry.kind] : []),
+  ...store.str(entry.field).split(',').map((p) => p.trim()).map((p) => areaOf(p.startsWith('x.') ? p : p.split(/[.[]/)[0]))].every((a) => store.can(a));
+// Which area each count of missing information is about.
+const MISSING_AREA = { coordinates: 'identity', director: 'identity', phone: 'phones', cost: 'costs', damage: 'damage', students: 'students' };
 let kind = KINDS[0], showDone = false;
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== '';
@@ -57,9 +65,11 @@ function targets(entry, fact) {
     if (index < 0 && items.length === 1) index = 0;
     return index >= 0 && index < items.length ? [{ name: `${label(part)} (${label(key)} ${index + 1})`, list: key, index, part }] : [];
   }
-  const keys = entry.kind === 'legal_vs_own' ? ['legal', 'own'] : entry.kind === 'far_from_caza' ? ['lat', 'lng', 'caza']
+  // The morning or the afternoon number; the total is never typed.
+  const keys = entry.kind === 'students' ? (/^students_(am|pm)$/.test(name) ? [name] : ['students_am', 'students_pm'])
+    : entry.kind === 'legal_vs_own' ? ['legal', 'own'] : entry.kind === 'far_from_caza' ? ['lat', 'lng', 'caza']
     : entry.kind === 'moved_far' || name === 'lat' || name === 'lng' ? ['lat', 'lng'] : /^\w+$/.test(name) && !/_tel|works|assess|^x$/.test(name) ? [name] : [];
-  return keys.map((key) => ({ name: label(key), key }));
+  return keys.filter((key) => key !== 'students').map((key) => ({ name: label(key), key })); // the total is worked out, not corrected
 }
 const current = (fact, x) => (x.list ? fact[x.list]?.[x.index]?.[x.part] : fact[x.key]);
 
@@ -73,12 +83,17 @@ function keeper() {
     form.leave(go);
     return false;
   };
-  return { leave, watch(node, close) { form = guardForm(node); shut = close; } };
+  // done: the form is finished with, saved or closed, and is forgotten.
+  return { leave, done() { form?.done(); form = null; }, watch(node, close) { form = guardForm(node); shut = close; } };
 }
 export function render(el, ctx) {
   let tab = ['check', 'missing', 'noschool'].includes(ctx.param) ? ctx.param : 'check';
   let shown = 25, open = null, failed = false, alive = true, direct = null; // open: the entry whose form is in view
   const guard = keeper();
+  // Assignments with no school come from two files: with only one of them the number would be wrong.
+  const both = ['assignments', 'priorities', 'funding'].some((a) => store.can(a)) || (store.can('tracker') && store.can('lots'));
+  const TABS = ['check', 'missing', ...(both ? ['noschool'] : [])];
+  if (!TABS.includes(tab)) tab = 'check';
   ctx.onLeave(() => { alive = false; });
   const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': t('gaps.tabs') });
   const panel = h('div', { class: 'gap-panel', role: 'tabpanel', id: 'gap-panel' });
@@ -95,7 +110,7 @@ export function render(el, ctx) {
   }
   const entries = () => {
     const data = store.loaded('review') ? store.file('review.json') : direct;
-    return data ? Object.entries(data).filter(([, e]) => e && KINDS.includes(e.kind)).map(([id, e]) => ({ ...e, id, cerd: store.str(e.cerd) })).sort((a, b) => store.compare(a.cerd, b.cerd) || store.compare(a.id, b.id)) : null;
+    return data ? Object.entries(data).filter(([, e]) => e && sees(e)).map(([id, e]) => ({ ...e, id, cerd: store.str(e.cerd) })).sort((a, b) => store.compare(a.cerd, b.cerd) || store.compare(a.id, b.id)) : null;
   };
   const orphans = () => {
     const partner = store.assignments().filter((r) => !r.school).map((r) => ({ cerd: r.cerd, who: r.a.entity, status: r.a.status, kind: 'partner' }));
@@ -106,16 +121,17 @@ export function render(el, ctx) {
   const find = (focus) => panel.querySelector(`[data-focus="${CSS.escape(focus)}"]`);
 
   function choose(id) {
-    if (!guard.leave(() => choose(id))) return;
-    tab = id; shown = 25;
-    history.replaceState(history.state, '', '#/gaps/' + id);
-    draw();
-    tabs.querySelector('#gtab-' + id).focus();
+    guard.leave(() => {
+      tab = id; shown = 25;
+      history.replaceState(history.state, '', '#/gaps/' + id);
+      draw();
+      tabs.querySelector('#gtab-' + id).focus();
+    });
   }
   tabs.addEventListener('keydown', (e) => {
-    const ids = ['check', 'missing', 'noschool'], at = ids.indexOf(tab);
-    const to = { ArrowLeft: at + 2, ArrowRight: at + 1, Home: 0, End: 2 }[e.key];
-    if (to !== undefined) { e.preventDefault(); choose(ids[to % 3]); }
+    const n = TABS.length, at = TABS.indexOf(tab);
+    const to = { ArrowLeft: at + n - 1, ArrowRight: at + 1, Home: 0, End: n - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); choose(TABS[to % n]); }
   });
 
   function draw() {
@@ -124,7 +140,7 @@ export function render(el, ctx) {
     const left = list ? list.filter((e) => !e.done).length : null;
     keepFocus(el, () => {
       fill(tabs, [['check', t('gaps.tabCheck', { n: left === null ? '…' : number(left) })], ['missing', t('gaps.tabMissing')], ['noschool', t('gaps.tabNoSchool', { n: lost ? number(lost.length) : '…' })]]
-        .map(([id, text]) => h('button', { type: 'button', role: 'tab', id: 'gtab-' + id, 'data-focus': 'gtab-' + id, 'aria-controls': 'gap-panel', 'aria-selected': String(id === tab), tabindex: id === tab ? '0' : '-1', onclick: () => choose(id) }, text)));
+        .filter(([id]) => TABS.includes(id)).map(([id, text]) => h('button', { type: 'button', role: 'tab', id: 'gtab-' + id, 'data-focus': 'gtab-' + id, 'aria-controls': 'gap-panel', 'aria-selected': String(id === tab), tabindex: id === tab ? '0' : '-1', onclick: () => choose(id) }, text)));
       panel.setAttribute('aria-labelledby', 'gtab-' + tab);
       fill(panel, tab === 'check' ? checkTab(list) : tab === 'missing' ? missingTab() : orphanTab(lost));
     });
@@ -134,14 +150,14 @@ export function render(el, ctx) {
   function checkTab(list) {
     if (!list) return failed ? empty(t('gaps.unavailable'), button(t('common.tryAgain'), { onclick: () => loadReview(true) })) : loading(t('gaps.loading'), 4);
     const total = list.length, done = list.filter((e) => e.done).length;
-    const mine = list.filter((e) => e.kind === kind);
+    const mine = list.filter((e) => kindOf(e) === kind);
     const rows = mine.filter((e) => showDone || !e.done);
     const box = h('input', { type: 'checkbox', checked: showDone, 'data-focus': 'showdone', onchange: (e) => { const on = e.target.checked; e.target.checked = showDone; guard.leave(() => { showDone = on; shown = 25; draw(); }); } });
     return [
       h('p', null, h('b', null, t('gaps.progress', { done: number(done), total: number(total) }))),
       h('progress', { max: total || 1, value: done, 'aria-label': t('gaps.progress', { done, total }) }),
-      h('div', { class: 'kinds', role: 'group', 'aria-label': t('gaps.lists') }, KINDS.map((k) => {
-        const all = list.filter((e) => e.kind === k);
+      h('div', { class: 'kinds', role: 'group', 'aria-label': t('gaps.lists') }, KINDS.filter((k) => k !== 'other' || kind === k || list.some((e) => kindOf(e) === k)).map((k) => {
+        const all = list.filter((e) => kindOf(e) === k);
         return button(t('gaps.kindCount', { name: t('gaps.kinds.' + k), done: number(all.filter((e) => e.done).length), total: number(all.length) }),
           { 'data-focus': 'kind-' + k, 'aria-pressed': String(k === kind), onclick: () => guard.leave(() => { kind = k; shown = 25; draw(); }) });
       })),
@@ -156,6 +172,8 @@ export function render(el, ctx) {
   function item(e) {
     const fact = rawFact(e.cerd), school = store.school(e.cerd);
     const can = fact ? targets(e, fact) : [];
+    const fixable = can.some((x) => store.can(areaOf(x.list || x.key), 2));
+    const students = e.kind === 'students', source = store.str(fact?.students_src);
     const row = (name, v) => [h('dt', null, name), h('dd', null, v)];
     const at = (name) => `${t(name)}, ${t('tracker.cerd', { cerd: e.cerd })}`;
     return h('li', { 'data-id': e.id },
@@ -163,17 +181,17 @@ export function render(el, ctx) {
         h('small', null, t('tracker.cerd', { cerd: e.cerd }), school?.caza ? [', ', arabic(school.caza)] : null)),
       h('dl', null,
         e.field ? row(t('gaps.field'), can.length === 1 ? can[0].name : store.str(e.field).split('.').map((p) => label(p.replace(/\[\d+\]/, ''))).join(', ')) : null,
-        has(e.value) ? row(t('gaps.listed'), value(e.value)) : null,
-        has(e.other) ? row(t('gaps.other'), value(e.other)) : null,
+        has(e.value) ? row(students ? (source.startsWith('Clusters') ? source : t('gaps.clusters')) : t('gaps.listed'), value(e.value)) : null,
+        has(e.other) ? row(t(students ? 'gaps.sheet' : 'gaps.other'), value(e.other)) : null,
         can.map((x) => row(can.length > 1 ? `${t('gaps.now')}: ${x.name}` : t('gaps.now'), value(current(fact, x)))),
         e.note ? row(t('gaps.note'), arabic(e.note)) : null),
       e.done ? h('p', { class: 'ok' }, t('gaps.checked', { date: date(store.str(e.done.at).slice(0, 10)) }), e.done.n ? [': ', arabic(e.done.n)] : null) : null,
       fact ? null : h('p', { class: 'warn' }, t('gaps.noSchool')),
       h('div', { class: 'gap-actions' },
         fact ? h('a', { href: '#/school/' + encodeURIComponent(e.cerd), 'data-focus': 'open-' + e.id, 'aria-label': at('gaps.openSchool') }, t('gaps.openSchool')) : null,
-        ctx.canEdit && can.length ? button(t('gaps.correct'), { 'data-focus': 'fix-' + e.id, 'aria-label': at('gaps.correct'), onclick: (ev) => { const li = ev.currentTarget.closest('li'); guard.leave(() => correct(e, li)); } }) : null,
+        ctx.canEdit && fixable ? button(t('gaps.correct'), { 'data-focus': 'fix-' + e.id, 'aria-label': at('gaps.correct'), onclick: (ev) => { const li = ev.currentTarget.closest('li'); guard.leave(() => correct(e, li)); } }) : null,
         ctx.canEdit && !e.done ? button(t('gaps.mark'), { class: 'primary', 'data-focus': 'mark-' + e.id, 'aria-label': at('gaps.mark'), onclick: (ev) => { const li = ev.currentTarget.closest('li'); guard.leave(() => mark(e, li)); } }) : null,
-        ctx.canEdit && e.done ? button(t('gaps.unmark'), { 'data-focus': 'unmark-' + e.id, 'aria-label': at('gaps.unmark'), onclick: () => setDone(e, null) }) : null));
+        ctx.canEdit && e.done ? button(t('gaps.unmark'), { 'data-focus': 'unmark-' + e.id, 'aria-label': at('gaps.unmark'), onclick: () => guard.leave(() => setDone(e, null)) }) : null));
   }
 
   // A small form under one entry. back: the control that opened it.
@@ -197,15 +215,14 @@ export function render(el, ctx) {
     guard.watch(node, () => { close(); draw(); });
     node.querySelector('input,select,textarea').focus();
   }
-  function close() { open = null; panel.querySelector('.gap-form')?.remove(); }
+  function close() { open = null; guard.done(); panel.querySelector('.gap-form')?.remove(); }
 
   async function save(change) {
-    const { saved, failed: bad } = await store.save([change]);
-    if (!saved.length) throw { code: bad[0]?.error };
+    await store.saveOrThrow([change]);
   }
 
   function correct(e, li) {
-    const fact = rawFact(e.cerd), list = targets(e, fact);
+    const fact = rawFact(e.cerd), all = targets(e, fact), list = all.filter((x) => store.can(areaOf(x.list || x.key), 2));
     const inputs = list.map((x) => {
       const now = current(fact, x), key = x.part || x.key;
       const def = FIELDS.find((d) => d.id === key);
@@ -214,7 +231,7 @@ export function render(el, ctx) {
       if (key === 'date') return h('input', { type: 'date', value: isoDate(now) ? now : '' });
       return h('input', { type: 'text', maxlength: 2000, dir: 'auto', value: has(now) ? String(now) : '', inputmode: typeof now === 'number' ? 'decimal' : null });
     });
-    const since = changedSince(e, fact, list);
+    const since = changedSince(e, fact, all);
     const moved = since && h('div', { class: 'since warn', role: 'alert' }, h('p', null, t('gaps.since')), h('p', null, t('gaps.listed') + ': ', value(e.value)), h('p', null, t('gaps.now') + ': ', value(since[0])));
     form(li, e.id, 'fix-' + e.id, [moved, list.map((x, i) => field(x.name, inputs[i]))], t('gaps.save'), async (refuse) => {
       const set = {}, was = {}, lists = {}, changed = [];
@@ -243,7 +260,7 @@ export function render(el, ctx) {
       find('mark-' + e.id)?.focus();
       toast(t('gaps.corrected', { field: name, cerd: e.cerd }), false, { label: t('gaps.undoCorrection', { field: name }), run: async () => {
         try { await save(store.reverse(change)); toast(t('gaps.undone', { field: name, cerd: e.cerd })); }
-        catch (err) { toast(err.code === 'conflict' ? t('gaps.conflict') : err.text || t('errors.server'), true); }
+        catch (err) { toast(err.code === 'conflict' ? t('edit.undoConflict') : err.text || t('errors.server'), true); }
         draw();
       } });
     });
@@ -254,12 +271,12 @@ export function render(el, ctx) {
     form(li, e.id, 'mark-' + e.id, field(t('gaps.markNote'), note), t('gaps.saveMark'), () => setDone(e, { n: note.value.trim() }));
   }
   // done: what to store (the server adds who and when), or null to take the check away.
-  async function setDone(e, done) {
+  async function setDone(e, done, undoing) {
     try {
       await save({ file: 'review', id: e.id, set: { done }, was: { done: e.done ?? null } });
     } catch (err) {
       if (done) throw err; // shown in the form
-      toast(err.code === 'conflict' ? t('gaps.conflict') : err.text || t('errors.server'), true);
+      toast(err.code === 'conflict' ? t(undoing ? 'edit.undoConflict' : 'gaps.conflict') : err.text || t('errors.server'), true);
       return;
     }
     close(); draw();
@@ -267,7 +284,7 @@ export function render(el, ctx) {
     if (done) {
       toast(t('gaps.marked', { cerd: e.cerd }), false, { label: t('gaps.undoMark', { cerd: e.cerd }), run: () => {
         const now = entries()?.find((x) => x.id === e.id);
-        if (now?.done) setDone(now, null);
+        if (now?.done) guard.leave(() => setDone(now, null, true));
       } });
     } else toast(t('gaps.unmarked', { cerd: e.cerd }));
   }
@@ -276,7 +293,7 @@ export function render(el, ctx) {
   function missingTab() {
     const schools = [...store.schoolsById().values()], tel = store.file('phones.json');
     return [h('p', { class: 'quiet' }, t('gaps.missingText', { n: number(schools.length) })),
-      h('ul', { class: 'missing-list' }, Object.entries(MISSING).map(([key, test]) => {
+      h('ul', { class: 'missing-list' }, Object.entries(MISSING).filter(([key]) => store.can(MISSING_AREA[key])).map(([key, test]) => {
         const waiting = key === 'phone' && !store.loaded('phones');
         const without = waiting ? [] : schools.filter((s) => test(s, tel));
         const n = without.length;
@@ -298,7 +315,7 @@ export function render(el, ctx) {
       h('table', { class: 'orphan-table' },
         h('thead', null, h('tr', null, head('gaps.cerd'), head('gaps.who'), head('gaps.status'), head('gaps.kind'))),
         h('tbody', null, rows.slice(0, 300).map((r) => h('tr', null, h('td', { dir: 'auto' }, r.cerd), h('td', { dir: 'auto' }, r.who || t('common.unknown')), h('td', null, r.status || t('common.notRecorded')), h('td', null, t('gaps.' + r.kind)))))),
-      h('p', null, h('a', { href: '#/tracker' }, t('gaps.tracker')))];
+      store.can('tracker') ? h('p', null, h('a', { href: '#/tracker' }, t('gaps.tracker'))) : null];
   }
 
   draw();

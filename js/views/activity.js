@@ -2,7 +2,7 @@
 import { api } from '../api.js';
 import * as store from '../store.js';
 import { h, fill, button, field, problem, loading, empty, stepName } from '../ui.js';
-import { fieldById } from '../fields.js';
+import { fieldById, AREAS } from '../fields.js';
 import { t, addWords } from '../words.js';
 import words from '../words/activity.js';
 
@@ -61,20 +61,44 @@ function sentence(c) {
   return t('activity.changed', { label, tail });
 }
 
+// "identity edit, phones none" as the server writes it, in words: "Can edit: Identity and contacts. No access now: Phone numbers."
+const LEVEL_PART = '(?:' + AREAS.map((a) => a.id).join('|') + ') (?:none|view|edit)';
+const ACCESS = new RegExp(`access (${LEVEL_PART}(?:, ${LEVEL_PART})*)`);
+function accessSentence(list) {
+  const by = { edit: [], view: [], none: [] };
+  for (const part of list.split(', ')) {
+    const [area, level] = part.split(' ');
+    by[level].push(t('areas.' + area));
+  }
+  return Object.entries(by).filter(([, names]) => names.length)
+    .map(([level, names]) => t('activity.level.' + level, { parts: names.join('; ') })).join(' ');
+}
+
 // An account change (no school) from the commit line the server sends, with the name of who made it.
 function accountSentence(what, who) {
   const line = String(what || '').split('\n')[0];
   if (line.startsWith('First administrator: ')) return t('activity.firstAdmin', { name: line.slice(21) });
   const after = who && line.startsWith(who + ' ') ? line.slice(who.length + 1) : line;
   let x;
-  if ((x = /^added (.+) as (admin|viewer)$/.exec(after))) return t('activity.added', { name: x[1], role: roleName(x[2]) });
+  if ((x = /^added (.+) as (admin|viewer|member)(?: \(([^()]*)\))?$/.exec(after))) {
+    const [, name, role, given] = x;
+    if (role !== 'member') return t('activity.added', { name, role: roleName(role) });
+    const found = given && ACCESS.exec('access ' + given);
+    return t('activity.addedMember', { name, access: found ? accessSentence(found[1]) : t('activity.noAccess') });
+  }
   if ((x = /^changed (.+?): (.+)$/.exec(after))) {
-    const parts = x[2].split(', ').map((p) => {
-      const r = /^role (admin|viewer)$/.exec(p);
-      if (r) return t('activity.role', { role: roleName(r[1]) });
+    let rest = x[2], access = '';
+    const found = ACCESS.exec(rest);
+    if (found) { access = accessSentence(found[1]); rest = rest.replace(found[0], ''); }
+    const parts = rest.split(', ').filter(Boolean).map((p) => {
+      const r = /^role (admin|viewer|member)$/.exec(p);
+      if (r) return t('activity.role.' + r[1]);
       return { 'access removed': t('activity.removed'), 'access restored': t('activity.restored'), 'new sign-in link': t('activity.newLink') }[p] || p;
     });
-    return t('activity.changedUser', { name: x[1], what: parts.join(', ') });
+    // a former administrator left with nothing: the server lists no areas
+    if (!access && /(^|, )role member(,|$)/.test(x[2])) access = t('activity.noAccess');
+    const said = parts.length ? t('activity.changedUser', { name: x[1], what: parts.join(', ') }) : t('activity.changedAccess', { name: x[1] });
+    return access ? `${said}. ${access}` : said;
   }
   if (after === 'changed their password') return t('activity.password');
   if (after === 'signed out everywhere') return t('activity.signedOut');

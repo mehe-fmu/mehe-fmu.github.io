@@ -2,13 +2,14 @@
 import { addWords, t, W } from '../words.js';
 import words from '../words/imports.js';
 import * as store from '../store.js';
-import { FIELDS, valueOf as fieldValue, shelterNow } from '../fields.js';
+import { session } from '../api.js';
+import { FIELDS, valueOf as fieldValue, shelterNow, pathOf } from '../fields.js';
 import { h, fill, button, field, select, arabic, number, date, empty, loading, csv, download, stepName, partnerName, keepFocus, toast } from '../ui.js';
-import { readXlsx, readCsv, writeXlsx, XlsxError, columns, LIST, norm, forKey, FACT_KEYS, ALIAS, GOVS, PHONE, squash, blank, clean, same, asDate, isDateColumn, convert, findHeader, scalar } from '../xlsx.js';
+import { readXlsx, readCsv, writeXlsx, XlsxError, columns, LIST, norm, forKey, FACT_KEYS, ALIAS, GOVS, PHONE, squash, blank, clean, same, asDate, isDateColumn, convert, findHeader, scalar, headerFor, fieldOfHeader, convertField } from '../xlsx.js';
 
 addWords(words);
 export const needs = ['facts'];
-export const later = ['partners', 'cdr', 'lots', 'phones'];
+export const later = ['partners', 'cdr', 'lots', 'phones', 'records'];
 export const css = ['imports'];
 
 // Every school as the files hold it (a save's "was"), and its file.
@@ -20,10 +21,26 @@ function rawFacts() {
 }
 const SHARD_OF_GOV = Object.fromEntries(GOVS.map((g, i) => [g, ['beirut', 'mount-lebanon', 'north', 'beqaa', 'baalbek-hermel', 'south', 'nabatieh'][i]]));
 
+// ---- who may see and change which column (CONTRACT 10.1, 10.2). No area: administrators only.
+const BASICS = ['cerd', 'name', 'gov', 'caza', 'type', 'status', 'x.merged_with'];
+const FACT_FIELDS = new Map(FIELDS.filter((f) => f.file === 'facts').map((f) => [f.id, f]));
+const isAdmin = () => store.accessKey().startsWith('admin:');
+const idOf = (c) => (c.kind === 'x' ? 'x.' + c.key : c.key);
+const areaOfColumn = (c) => (c.f ? c.f.area : { a: 'damage', w: 'works', p: 'phones' }[c.kind] || FACT_FIELDS.get(idOf(c))?.area);
+const fromSheet = (c) => !c.f && (c.key === 'sheet_am' || c.key === 'sheet_pm');
+const mayView = (c) => isAdmin() || BASICS.includes(idOf(c)) || store.can(areaOfColumn(c));
+const mayEdit = (c) => isAdmin() || (!fromSheet(c) && store.can(areaOfColumn(c), 2));
+// What a field's cell holds in a file.
+function written(f, s) {
+  const v = f.id === 'shelterNow' ? shelterNow(s) : fieldValue(f, s);
+  if (v === null || v === undefined || v === '') return '';
+  return f.labels?.[v] || (typeof v === 'object' ? JSON.stringify(v) : f.type === 'date' ? asDate(v) : v);
+}
+
 function valueOf(fact, phones, c, cerd) {
   let v;
   if (c.kind === 'p') v = phones[cerd]?.[c.key];
-  else if (c.kind === 'k') v = c.key === 'cerd' ? cerd : fact[c.key];
+  else if (c.kind === 'k') v = c.key === 'cerd' ? cerd : c.key === 'students' ? store.totalStudents(fact) : fact[c.key];
   else if (c.kind === 'x') v = fact.x?.[c.key];
   else v = fact[LIST[c.kind]]?.[c.n - 1]?.[c.part];
   if (v === undefined || v === null) return '';
@@ -33,21 +50,22 @@ function valueOf(fact, phones, c, cerd) {
 function schoolSheet(facts, phones) {
   let assess = 2, works = 6;
   for (const f of facts.values()) { assess = Math.max(assess, f.assess?.length || 0); works = Math.max(works, f.works?.length || 0); }
-  const cols = columns(assess, works);
-  const keys = new Set(cols.filter((c) => c.kind === 'k').map((c) => c.key));
-  const xs = new Set(cols.filter((c) => c.kind === 'x').map((c) => c.key));
-  const more = new Set(), moreX = new Set();
-  for (const f of facts.values()) {
-    for (const k of Object.keys(f)) if (!keys.has(k) && !['x', 'works', 'assess', 'cerd', 'ops'].includes(k)) more.add(k);
-    for (const k of Object.keys(f.x || {})) if (!xs.has(k)) moreX.add(k);
+  const cols = columns(assess, works).filter(mayView);
+  const covered = new Set(columns(assess, works).filter((c) => c.kind === 'k' || c.kind === 'x').map(idOf));
+  // Every other field, under the header the import knows. Totals and the guide numbers are written, never read back.
+  const site = FIELDS.filter((f) => f.type !== 'list' && f.file !== 'phones' && f.id !== 'cerd' && !covered.has(f.id) && (BASICS.includes(f.id) || store.can(f.area)));
+  // What no field describes is for administrators.
+  if (isAdmin()) {
+    const fields = new Set(FIELDS.map((f) => f.id)), more = new Set(), moreX = new Set();
+    for (const f of facts.values()) {
+      for (const k of Object.keys(f)) if (!covered.has(k) && !fields.has(k) && !['x', 'works', 'assess', 'cerd', 'ops'].includes(k)) more.add(k);
+      for (const k of Object.keys(f.x || {})) if (!covered.has('x.' + k) && !fields.has('x.' + k)) moreX.add(k);
+    }
+    for (const k of [...more].sort()) cols.push({ header: `${k} (site)`, kind: 'k', key: k });
+    for (const k of [...moreX].sort()) cols.push({ header: `x.${k} (site)`, kind: 'x', key: k });
   }
-  for (const k of [...more].sort()) cols.push({ header: `${k} (site)`, kind: 'k', key: k });
-  for (const k of [...moreX].sort()) cols.push({ header: `x.${k} (site)`, kind: 'x', key: k });
   const cerds = [...facts.keys()].sort(store.compare);
-  // Shift list values, shelter use and survey values, with the site's own names. They are not read back on import.
-  const site = FIELDS.filter((f) => f.id.startsWith('ops.') || (f.file === 'records' && !['notes', 'costOverride', 'fundStatus'].includes(f.id)));
-  const written = (f, s) => { const v = f.id === 'shelterNow' ? shelterNow(s) : fieldValue(f, s); return v === null || v === undefined ? '' : f.labels?.[v] || (typeof v === 'object' ? JSON.stringify(v) : v); };
-  return [[...cols.map((c) => c.header), ...site.map((f) => t('imports.siteOnly', { name: f.label }))],
+  return [[...cols.map((c) => c.header), ...site.map((f) => headerFor(f.id))],
     ...cerds.map((cerd) => { const s = { ...facts.get(cerd), cerd }; return [...cols.map((c) => valueOf(facts.get(cerd), phones, c, cerd)), ...site.map((f) => written(f, s))]; })];
 }
 const names = (facts, cerd) => facts.get(cerd)?.name || '';
@@ -87,26 +105,32 @@ function compareFile(book, facts, phones) {
   for (const c of all) { const k = c.header.toLowerCase(); folded.set(k, folded.has(k) ? null : c); }
   const column = (head) => {
     const site = /^(x\.)?(\w+) \(site\)$/.exec(head);
-    if (site) return { header: head, kind: site[1] ? 'x' : 'k', key: site[2], site: true };
-    return exact.get(head) || (head.toLowerCase() === 'cerd' ? exact.get('CERD') : folded.get(head.toLowerCase())) || null;
+    if (site) {
+      const c = { header: head, kind: site[1] ? 'x' : 'k', key: site[2], site: true };
+      const f = FACT_FIELDS.get(idOf(c));
+      return f ? { ...c, f } : c;
+    }
+    return exact.get(head) || fieldOfHeader(head) || (head.toLowerCase() === 'cerd' ? exact.get('CERD') : folded.get(head.toLowerCase())) || null;
   };
   const found = findHeader(book.sheets, column);
   if (!found) return null;
-  const used = new Map(), unmatched = [];
+  const used = new Map(), unmatched = [], theirs = [], records = store.file('records.json'), admin = isAdmin();
   const dest = (c) => `${c.kind}:${c.n || ''}:${c.part || c.key}`;
   found.heads.forEach((head, i) => {
     const c = head && column(head);
-    if (c && !used.has(dest(c))) used.set(dest(c), { ...c, i, header: head });
+    if (c && c.key !== 'cerd' && (c.f?.readonly || c.key === 'students')) return; // totals and guide numbers: never read back
+    if (c && c.key !== 'cerd' && !mayEdit(c)) theirs.push({ ...c, i, header: head });
+    else if (c && !used.has(dest(c))) used.set(dest(c), { ...c, i, header: head });
     else if (head) unmatched.push(c ? t('imports.repeated', { name: head }) : head);
     else if (found.sheet.rows.some((row) => !blank(row[i]))) unmatched.push(t('imports.noName', { n: i + 1 }));
   });
-  const missing = columns().filter((c) => !used.has(dest(c))).map((c) => c.header);
+  const missing = columns().filter((c) => mayEdit(c) && !used.has(dest(c))).map((c) => c.header);
   const cerdAt = used.get('k::cerd').i;
-  const cols = [...used.values()].filter((c) => !(c.kind === 'k' && c.key === 'cerd'));
+  const cols = [...used.values()].filter((c) => !(c.kind === 'k' && (c.key === 'cerd' || c.key === 'students')));
 
   const phoneSheetOf = book.sheets.find((s) => s !== found.sheet && s.rows[0]?.map(squash).includes(t('imports.schoolTel')));
   const extraPhones = new Map();
-  if (phoneSheetOf) {
+  if (phoneSheetOf && store.can('phones', 2)) {
     const head = phoneSheetOf.rows[0].map(squash);
     const at = { director_tel: head.indexOf(t('imports.directorTel')), school_tel: head.indexOf(t('imports.schoolTel')), focal_tel: head.indexOf(t('imports.focalTel')) };
     for (const row of phoneSheetOf.rows.slice(1)) extraPhones.set(squash(row[head.indexOf('CERD')]), Object.fromEntries(Object.entries(at).map(([k, i]) => [k, row[i]])));
@@ -116,10 +140,10 @@ function compareFile(book, facts, phones) {
   const bare = (c) => c.replace(/\s+/g, '').replace(/^0+(?=.)/, '').toUpperCase();
   const known = new Map(), named = new Map();
   for (const [c, f] of facts) { known.set(bare(c), known.has(bare(c)) ? null : c); named.set(store.fold(f.name).trim(), c); }
-  const out = { sheet: found.sheet.name, headerRow: found.row + 1, unmatched, missing, changes: [], news: [], asked: [], problems: [], same: 0,
-    skipped: book.sheets.filter((s) => s !== found.sheet && s !== phoneSheetOf).map((s) => s.name) };
+  const out = { sheet: found.sheet.name, headerRow: found.row + 1, unmatched, missing, changes: [], news: [], asked: [], problems: [], same: 0, unread: 0, turned: 0,
+    skipped: book.sheets.filter((s) => s !== found.sheet && s !== phoneSheetOf).map((s) => s.name), theirs: [] };
   const rows = [];
-  const seen = new Map();
+  const seen = new Map(), said = new Set();
   const gone = new Map();
   const lose = (column, v) => { if (v !== undefined && v !== null && v !== '') (gone.get(column) || gone.set(column, []).get(column)).push(v); };
   for (let r = found.row + 1; r < found.sheet.rows.length; r++) {
@@ -127,16 +151,21 @@ function compareFile(book, facts, phones) {
     if (!row.some((v) => !blank(v))) continue;
     const written = squash(row[cerdAt]);
     const cerd = facts.has(written) ? written : known.get(bare(written)) || written.replace(/\s+/g, '');
+    // A school on several rows that say the same (the list of assignments) is read once.
+    const says = JSON.stringify([cerd, ...cols.map((c) => norm(row[c.i]))]);
+    if (said.has(says)) continue;
+    said.add(says);
     rows.push({ r, row, cerd, written });
     seen.set(bare(cerd), (seen.get(bare(cerd)) || 0) + 1);
   }
   for (const { r, row, cerd, written } of rows) {
-    const bad = (header, value, why) => out.problems.push({ row: r + 1, cerd, column: header, value: norm(value).slice(0, 200), why });
-    if (!/^[A-Za-z0-9_-]{1,20}$/.test(cerd) || ['__proto__', 'constructor', 'prototype'].includes(cerd)) { bad('CERD', cerd, 'noCerd'); continue; }
-    if (seen.get(bare(cerd)) > 1) { bad('CERD', cerd, 'twice'); continue; }
+    const bad = (header, value, why, allowed) => out.problems.push({ row: r + 1, cerd, column: header, value: norm(value).slice(0, 200), why, allowed });
+    if (!/^[A-Za-z0-9_-]{1,20}$/.test(cerd) || ['__proto__', 'constructor', 'prototype'].includes(cerd)) { bad('CERD', cerd, 'noCerd'); out.turned++; continue; }
+    if (seen.get(bare(cerd)) > 1) { bad('CERD', cerd, 'twice'); out.turned++; continue; }
     const fact = facts.get(cerd), old = fact || {}, tel = phones[cerd] || {};
     const name = fact ? store.str(fact.name) : '';
     const mine = [], focal = [], groups = { a: new Map(), w: new Map() };
+    const stored = records[cerd] || {}, wrong = out.problems.length;
     const add = (file, path, header, before, value, more) => mine.push({ file, cerd, name, path, field: header, old: before, new: value, on: true, also: [], ...more });
     const strip = (c, raw) => {
       if ((c.part !== 'focal' && c.key !== 'kitchen_focal_point') || typeof raw !== 'string') return raw;
@@ -153,6 +182,20 @@ function compareFile(book, facts, phones) {
         if (blank(raw) && !found.sheet.links.has(r + ',' + c.i)) { lose(c.header, old[LIST[c.kind]]?.[c.n - 1]?.[c.part]); continue; }
         if (!groups[c.kind].has(c.n)) groups[c.kind].set(c.n, []);
         groups[c.kind].get(c.n).push({ c, raw });
+        continue;
+      }
+      if (c.f || fromSheet(c)) {
+        // a column of the site: read by the type of the field
+        const f = c.f || { id: c.key, type: 'int' };
+        const file = c.kind === 'r' ? 'records' : 'facts', path = c.f ? pathOf(f) : c.key;
+        const before = path.split('.').reduce((o, k) => o?.[k], file === 'records' ? stored : old);
+        if (blank(raw)) { lose(c.header, before); continue; }
+        if (before !== undefined && before !== null && !scalar(before)) { if (!same(raw, before)) bad(c.header, raw, 'fixed'); continue; }
+        const res = convertField(f, strip(c, raw), before, found.sheet.links.get(r + ',' + c.i));
+        if (!res) continue;
+        if (res.why) bad(c.header, raw, res.why, res.allowed);
+        // the shelter use a list shows may be worked out from other values: the same word changes nothing
+        else if (f.id !== 'shelterNow' || res.value !== shelterNow({ ...old, cerd })) add(file, path, c.header, before, res.value);
         continue;
       }
       const before = c.kind === 'x' ? old.x?.[c.key] : old[c.key];
@@ -189,7 +232,7 @@ function compareFile(book, facts, phones) {
     }
     const extra = extraPhones.get(written) || {};
     for (const key of Object.keys(phoneValues)) if (!blank(extra[key])) phoneValues[key].push({ raw: extra[key], header: t('imports.' + { director_tel: 'directorTel', school_tel: 'schoolTel', focal_tel: 'focalTel' }[key]) });
-    if (focal.length && !phoneValues.focal_tel.length && !tel.focal_tel) phoneValues.focal_tel.push({ raw: focal[0], header: t('imports.focalTel') });
+    if (focal.length && store.can('phones', 2) && !phoneValues.focal_tel.length && !tel.focal_tel) phoneValues.focal_tel.push({ raw: focal[0], header: t('imports.focalTel') });
     const digits = (v) => String(v).replace(/\D/g, '').replace(/^(00)?961/, '').replace(/^0+/, '');
     for (const [key, values] of Object.entries(phoneValues)) {
       const before = tel[key];
@@ -206,27 +249,48 @@ function compareFile(book, facts, phones) {
       if (m.sub && m.path === 'assess' && m.sub.index === 0 && ALIAS[m.sub.part]) follow.push([ALIAS[m.sub.part], forKey(ALIAS[m.sub.part], m.new)]);
       if (m.path === 'shelter26') follow.push(['sh_active', m.new]);
       if (m.path === 'cap_m' && old.cap !== undefined) follow.push(['cap', m.new]);
-      if (m.path === 'students_am' && old.students !== undefined && same(old.students, old.students_am)) follow.push(['students', m.new]);
       for (const [key, value] of follow) if (!explicit.has(key) && !same(old[key], value)) m.also.push({ path: key, old: old[key], new: value });
     }
+    // A school that was not in the school list gets an entry there: its shelter use must not change with it.
+    if (fact && !old.ops && store.can('shelter', 2) && [old.sh_active, old.shelter26, old.shelter].includes('Yes')
+      && !mine.some((m) => m.path === 'ops.shelter')) mine.find((m) => m.file === 'facts' && m.path.startsWith('ops.'))?.also.push({ path: 'ops.shelter', old: null, new: true });
     if (fact) {
       if (mine.length && cerd !== written) {
         for (const m of mine) { m.on = false; m.asked = true; }
         out.asked.push({ row: r + 1, written, cerd, name, changes: mine });
       }
-      if (mine.length) out.changes.push(...mine); else out.same++;
+      if (out.problems.length > wrong) out.unread++;
+      else if (!mine.length) out.same++;
+      out.changes.push(...mine);
       continue;
     }
-    const made = {}, phone = {};
+    if (!admin) { bad('CERD', cerd, 'onlyAdmin'); out.turned++; continue; }
+    const made = {}, phone = {}, rec = {};
     for (const m of mine) {
       if (m.file === 'phones') phone[m.path] = m.new;
+      else if (m.file === 'records') rec[m.path] = m.new;
+      else if (m.path.startsWith('ops.')) (made.ops ||= {})[m.path.slice(4)] = m.new;
       else if (m.sub) { const list = (made[m.path] ||= []); (list[m.sub.index] ||= {})[m.sub.part] = m.new; }
       else if (m.path.startsWith('x.')) (made.x ||= {})[m.path.slice(2)] = m.new;
       else made[m.path] = m.new;
       for (const a of m.also) made[a.path] = a.new;
     }
-    if (!made.name || !made.caza || !made.type || !GOVS.includes(made.gov) || !/^(?=.*\d)[A-Za-z0-9]{1,12}$/.test(cerd)) bad('CERD', cerd, 'newSchool');
-    else out.news.push({ cerd, name: made.name, set: made, phones: phone, on: false, like: named.get(store.fold(made.name).trim()) });
+    if (!made.name || !made.caza || !made.type || !GOVS.includes(made.gov) || !/^(?=.*\d)[A-Za-z0-9]{1,12}$/.test(cerd)) { bad('CERD', cerd, 'newSchool'); out.turned++; }
+    else out.news.push({ cerd, name: made.name, set: made, phones: phone, records: rec, on: false, like: named.get(store.fold(made.name).trim()) });
+  }
+  // Columns of areas the person may not change: named, with how many of their values differ from what is shown.
+  for (const c of theirs) {
+    let n = 0;
+    for (const { row, cerd } of rows) {
+      if (!facts.has(cerd) || seen.get(bare(cerd)) > 1) continue; // refused rows count once, as refused
+      const raw = row[c.i];
+      if (blank(raw)) continue;
+      const fact = facts.get(cerd) || {};
+      let v = c.kind === 'p' ? phones[cerd]?.[c.key] : c.part ? fact[LIST[c.kind]]?.[c.n - 1]?.[c.part] : c.kind === 'x' ? fact.x?.[c.key] : fact[c.key];
+      if (c.f) v = written(c.f, { ...fact, cerd });
+      if (!same(raw, v)) n++;
+    }
+    if (n) out.theirs.push({ column: c.header, n });
   }
   // A column sorted on its own moves values between schools: nearly every value that leaves one turns up at another.
   const byColumn = new Map();
@@ -255,7 +319,7 @@ function planSave(result, facts) {
   const itemFor = (file, cerd, space = 1) => {
     const key = file + '\n' + cerd;
     let item = bySchool.get(key);
-    if (!item || Object.keys(item.set).length + space > 60) { item = { file, cerd, to: file === 'phones' ? 'phones' : facts.shard.get(cerd), set: {}, was: {}, n: {}, link: [] }; bySchool.set(key, item); items.push(item); }
+    if (!item || Object.keys(item.set).length + space > 60) { item = { file, cerd, to: file === 'facts' ? facts.shard.get(cerd) : file, set: {}, was: {}, n: {}, link: [] }; bySchool.set(key, item); items.push(item); }
     return item;
   };
   const lists = new Map();
@@ -286,14 +350,16 @@ function planSave(result, facts) {
   for (const s of result.news) {
     if (!s.on) continue;
     items.push({ file: 'facts', cerd: s.cerd, to: s.set.caza === 'عكار' ? 'akkar' : SHARD_OF_GOV[s.set.gov], alone: true, set: { '': s.set }, was: { '': null }, n: { '': 1 } });
-    if (Object.keys(s.phones).length) items.push({ file: 'phones', cerd: s.cerd, for: s.cerd, to: 'phones', set: { ...s.phones }, was: Object.fromEntries(Object.keys(s.phones).map((k) => [k, null])), n: Object.fromEntries(Object.keys(s.phones).map((k) => [k, 0])) });
+    for (const [file, set] of [['records', s.records], ['phones', s.phones]]) {
+      if (Object.keys(set).length) items.push({ file, cerd: s.cerd, for: s.cerd, to: file, set: { ...set }, was: Object.fromEntries(Object.keys(set).map((k) => [k, null])), n: Object.fromEntries(Object.keys(set).map((k) => [k, 0])) });
+    }
   }
   return inOrder(items);
 }
 const wire = ({ file, cerd, set, was }) => ({ file, cerd, set, was });
 const countOf = (item) => Object.keys(item.set).reduce((s, k) => s + (item.n[k] || 0), 0);
 // School files first (a new school exists before its phone numbers), one file after another.
-const inOrder = (items) => items.sort((a, b) => (a.to === 'phones') - (b.to === 'phones') || store.compare(a.to, b.to));
+const inOrder = (items) => items.sort((a, b) => (a.file !== 'facts') - (b.file !== 'facts') || store.compare(a.to, b.to));
 // One save: changes of one file only, at most 100, because the server has little computing time per request.
 function nextGroup(queue) {
   let size = 0, n = 0;
@@ -305,21 +371,36 @@ function nextGroup(queue) {
   return queue.splice(0, n);
 }
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const tryLater = (code, status) => code === 'busy' || code === 'unknown' || status >= 500;
-// Sends one group, and once more after a moment if the server was busy. Sending twice is safe:
-// values that are already as sent count as saved.
+// 'unknown' (it may or may not be stored) is never sent again: somebody may have changed the value back meanwhile.
+const tryLater = (code, status) => code !== 'unknown' && (code === 'busy' || status >= 500);
+// Sends one group, and once more after a moment what the server was too busy for. What is saved, unknown or
+// in conflict is never sent again. The two answers come back as one, with the places of the whole group.
 async function send(chunk) {
-  for (let turn = 0; ; turn++) {
-    try {
-      const res = await store.save(chunk.map(wire));
-      if (turn || !res.failed.some((f) => tryLater(f.error))) return res;
-    } catch (e) {
-      if (turn || !tryLater(e.code, e.status)) throw e;
-    }
+  const all = () => store.save(chunk.map(wire));
+  let res;
+  try { res = await all(); } catch (e) {
+    if (!tryLater(e.code, e.status)) throw e;
     await pause(1500);
+    return all();
   }
+  const busy = res.failed.filter((f) => tryLater(f.error)).map((f) => f.i);
+  if (!busy.length) return res;
+  await pause(1500);
+  if (busy.length === chunk.length) return all();
+  let next;
+  try { next = await store.save(busy.map((i) => wire(chunk[i]))); } catch (e) {
+    // the second try wrote nothing, or we do not know: the first answer must not be lost with it
+    next = { saved: [], failed: busy.map((_, i) => {
+      if (e.code !== 'conflict') return { i, error: e.code, cause: e };
+      const at = (e.data?.items || []).filter((x) => x.i === i);
+      return { i, error: at.length ? 'conflict' : 'not_saved', at };
+    }) };
+  }
+  return {
+    saved: [...res.saved, ...next.saved.map((i) => busy[i])],
+    failed: [...res.failed.filter((f) => !busy.includes(f.i)), ...next.failed.map((f) => ({ ...f, i: busy[f.i] }))],
+  };
 }
-
 // Saves the queue group by group. state collects what happened; stop() says whether to end before the next group.
 async function saveAll(queue, state, tell, stop) {
   let again = 0;
@@ -331,25 +412,48 @@ async function saveAll(queue, state, tell, stop) {
       delete item.set[p]; delete item.was[p];
     }
   };
+  const doubt = (item) => {
+    state.unsure += countOf(item);
+    for (const path of Object.keys(item.set)) state.unknown.push({ cerd: item.cerd, path, code: 'unknown' });
+  };
+  // the phone numbers of a new school go only if the school is known to be there
+  const ready = (item) => {
+    if (!item.for || state.added.has(item.for)) return true;
+    if (state.unknown.some((x) => x.cerd === item.for && x.path === '')) doubt(item);
+    else state.nophone.push(item.cerd);
+    return false;
+  };
   while (queue.length && !stop()) {
-    let chunk = nextGroup(queue).filter((item) => !item.for || state.added.has(item.for) || !state.nophone.push(item.cerd)), error = null;
+    let chunk = nextGroup(queue).filter(ready), error = null;
     for (let round = 0; chunk.length && round < 20 && !error; round++) {
       try {
         const { saved, failed } = await send(chunk);
         for (const i of saved) { state.done += countOf(chunk[i]); state.saved.push(chunk[i]); if ('' in chunk[i].set) state.added.add(chunk[i].cerd); }
         const back = [];
+        let why = null, dropped = false;
         for (const f of failed) {
           const item = chunk[f.i];
-          if (f.error === 'conflict') for (const p of Object.keys(item.set)) state.conflicts.push({ cerd: item.cerd, path: p, now: null });
-          else back.push(item);
+          if (f.error === 'conflict' && f.at?.length) {
+            for (const x of f.at) drop(item, x.path, x.now);
+            dropped = true;
+            if (Object.keys(item.set).length) back.push(item);
+          } else if (f.error === 'conflict') for (const p of Object.keys(item.set)) state.conflicts.push({ cerd: item.cerd, path: p, now: null });
+          else if (f.error === 'unknown') doubt(item);
+          else { back.push(item); why ||= f.cause || { code: f.error }; }
         }
         chunk = [];
         if (back.length) {
           queue.unshift(...back);
-          if (!saved.length || ++again > 3) error = { code: failed[0].error };
-        }
+          if ((!saved.length && !dropped) || ++again > 3) error = why || { code: 'busy' };
+        } else if (!saved.length && failed.length && failed.every((f) => f.error === 'unknown')) error = { code: 'unknown' };
+        // the second try got no answer at all: stop here
+        error = failed.find((f) => f.error === 'unknown' && f.cause)?.cause || error;
       } catch (e) {
-        if (e.code === 'conflict' && e.data?.items?.length) {
+        if (e.code === 'unknown') {
+          chunk.forEach(doubt);
+          chunk = [];
+          error = e;
+        } else if (e.code === 'conflict' && e.data?.items?.length) {
           // nothing of this group was written: leave the changed ones out and send the rest
           for (const x of e.data.items) if (chunk[x.i]) drop(chunk[x.i], x.path, x.now);
           chunk = chunk.filter((i) => Object.keys(i.set).length);
@@ -366,11 +470,15 @@ async function saveAll(queue, state, tell, stop) {
   }
   return null;
 }
+// The last accepted import, so that its Undo is still there after looking elsewhere. In memory only, and only for
+// the sign-in that made it.
+let last = null, showLast = () => {};
 export function render(el, ctx) {
   const root = h('div', { class: 'imports' });
   el.append(h('h1', null, t('nav.imports')), root);
 
-  const boxes = ['Schools', 'Tracker', 'Cdr', 'Phones'].map((id) => ({ id, box: h('input', { type: 'checkbox', checked: id !== 'Phones' }), text: h('span') }));
+  const sheetAreas = { Schools: true, Tracker: store.can('tracker') || store.can('assignments'), Cdr: store.can('lots') || store.can('assignments'), Phones: store.can('phones') };
+  const boxes = ['Schools', 'Tracker', 'Cdr', 'Phones'].filter((id) => sheetAreas[id]).map((id) => ({ id, box: h('input', { type: 'checkbox', checked: id !== 'Phones' }), text: h('span') }));
   const said = h('p', { class: 'quiet', role: 'status' });
   const go = button(t('imports.download'), { class: 'primary', onclick: exportFile });
   function counts() {
@@ -412,12 +520,22 @@ export function render(el, ctx) {
   window.addEventListener('beforeunload', warn);
   ctx.onLeave(() => { window.removeEventListener('beforeunload', warn); if (saving) stop = 'left'; reading++; });
   file.addEventListener('change', () => { if (file.files[0]) read(file.files[0]); });
+  const kept = h('div', { class: 'last-import' });
+  showLast = () => {
+    if (last && last.token !== session.token) last = null;
+    if (!last) return fill(kept);
+    const out = h('div', { role: 'status' }), these = last;
+    const undo = button(t('imports.undo', { n: these.count }), { onclick: () => putBack(these.items, these.count, undo, out) });
+    fill(kept, h('p', null, t('imports.lastImport', { n: these.schools, time: these.time }), ' ', undo), out);
+  };
   root.append(h('section', { 'aria-labelledby': 'import-title' },
     h('h2', { id: 'import-title' }, t('imports.importTitle')), h('p', { class: 'quiet' }, t('imports.importText')),
-    field(t('imports.file'), file), area));
+    kept, field(t('imports.file'), file), area));
+  showLast();
 
   async function read(chosen) {
     const mine = ++reading;
+    showLast();
     const fail = (key) => fill(area, h('p', { class: 'bad', role: 'alert' }, t('imports.errors.' + key)));
     fill(area, loading(t('imports.file'), 3), h('p', { role: 'status' }, t('imports.reading')));
     let book;
@@ -429,7 +547,7 @@ export function render(el, ctx) {
       book = zipOrOld || /\.xls[xm]?$/i.test(chosen.name) ? await readXlsx(buffer) : readCsv(buffer);
     } catch (e) { return fail(e instanceof XlsxError ? e.code : 'unread'); }
     try {
-      await store.load(['facts', 'phones']);
+      await store.load(['facts', 'phones', 'records']);
       await store.refresh();
     } catch { return fail('load'); }
     if (mine !== reading) return;
@@ -481,8 +599,7 @@ export function render(el, ctx) {
     filter.addEventListener('change', () => { only = filter.value; page = 0; draw(); });
     const setAll = (on) => { for (const m of rows()) if (!on || !m.asked) m.on = on; label(); draw(); };
 
-    const badRows = new Set(result.problems.map((p) => p.row)).size;
-    const why = (p) => t('imports.why.' + p.why);
+    const why = (p) => t('imports.why.' + p.why, { words: p.allowed });
     const fold = (key, items) => (items.length ? h('details', null, h('summary', null, t(key, { n: number(items.length) })), h('ul', { class: 'plainlist' }, items.map((x) => h('li', { dir: 'auto' }, x)))) : null);
     fill(problems, result.problems.length ? h('details', { open: result.problems.length <= 10 },
       h('summary', null, t('imports.problems', { n: number(result.problems.length) })),
@@ -491,7 +608,8 @@ export function render(el, ctx) {
       button(t('imports.downloadProblems'), { onclick: () => download('mehe-import-not-understood.csv', csv([[t('imports.row'), 'CERD', t('imports.column'), t('imports.value'), t('imports.reason')], ...result.problems.map((p) => [p.row, p.cerd, p.column, p.value, why(p)])])) })) : null);
 
     const summary = h('p', { class: 'summary', tabindex: '-1', role: 'status' },
-      [['changedCount', new Set(result.changes.map((m) => m.cerd)).size], ['newCount', result.news.length], ['sameCount', result.same], ['badCount', badRows]]
+      [['changedCount', new Set(result.changes.map((m) => m.cerd)).size], ['newCount', result.news.length], ['sameCount', result.same], ['unreadCount', result.unread], ['badCount', result.turned]]
+        .filter(([k, n]) => n || k !== 'unreadCount')
         .map(([k, n]) => h('b', { 'data-count': k }, t('imports.' + k, { n }))));
     const news = result.news.length ? h('fieldset', { class: 'news' }, h('legend', null, t('imports.newSchools')),
       h('p', { class: 'quiet' }, t('imports.newText')),
@@ -508,20 +626,27 @@ export function render(el, ctx) {
 
     fill(area,
       h('p', { class: 'quiet' }, t('imports.fromSheet', { sheet: result.sheet, row: result.headerRow }), result.skipped.length ? ' ' + t('imports.otherSheets', { names: result.skipped.join(', ') }) : ''),
-      summary, moved, fold('imports.unmatched', result.unmatched), fold('imports.missing', result.missing), problems, asked, news,
+      summary, moved, fold('imports.unmatched', result.unmatched), fold('imports.missing', result.missing), fold('imports.notYours', result.theirs.map((c) => t('imports.notYoursLine', c))), problems, asked, news,
       result.changes.length ? [h('h3', null, t('imports.changes')),
         h('div', { class: 'chg-tools' }, field(t('imports.byField'), filter), button(t('imports.tickShown'), { onclick: () => setAll(true) }), button(t('imports.untickShown'), { onclick: () => setAll(false) })),
         table] : null,
-      result.changes.length || result.news.length ? h('p', { class: 'accept' }, accept, ' ', hint) : empty(t('imports.noChanges')));
+      result.changes.length || result.news.length ? h('p', { class: 'accept' }, accept, ' ', hint) : empty(nothing()));
     if (result.changes.length) draw();
     label();
     summary.focus({ preventScroll: true });
+
+    function nothing() {
+      const n = result.theirs.reduce((s, c) => s + c.n, 0);
+      return n ? t('imports.noneYours', { n }) : t(result.problems.length ? 'imports.noneRead' : 'imports.noChanges');
+    }
 
     function start() {
       if (saving || !total()) return;
       const items = planSave(result, facts);
       file.disabled = true;
-      run(items, { done: 0, total: items.reduce((s, i) => s + countOf(i), 0), saved: [], conflicts: [], refused: [], nophone: [], added: new Set() });
+      last = null; // another import is accepted
+      showLast();
+      run(items, { done: 0, total: items.reduce((s, i) => s + countOf(i), 0), saved: [], conflicts: [], refused: [], unknown: [], unsure: 0, nophone: [], added: new Set() });
     }
   }
 
@@ -537,6 +662,9 @@ export function render(el, ctx) {
     saving = false;
     file.disabled = false;
     file.value = '';
+    const undoable = state.saved.filter((i) => !('' in i.set) && !i.for);
+    last = undoable.length ? { items: undoable, count: undoable.reduce((s, i) => s + countOf(i), 0), schools: new Set(undoable.map((i) => i.cerd)).size, time: new Date().toTimeString().slice(0, 5), token: session.token } : null;
+    if (stop === 'left') showLast(); // the page may be open again by now
     if (stop === 'left') { setTimeout(() => toast(t('imports.left', { done: state.done, total: state.total }), true), 600); return; }
     finish(queue, state, error);
   }
@@ -545,9 +673,11 @@ export function render(el, ctx) {
     const rest = queue.length;
     const n = { done: number(state.done), total: number(state.total) };
     // the server's texts say nothing was saved: not so once some groups are in
-    const why = !error ? '' : ['signin', 'role', 'too_many'].includes(error.code) ? error.text : t('imports.noAnswer');
-    const head = h('p', { class: error || rest ? 'bad' : 'ok', tabindex: '-1', role: 'alert' },
-      error ? t('imports.broke', { why, ...n }) : rest ? t('imports.stopped', n) : t('imports.done', { n: state.done }));
+    const why = !error ? '' : ['signin', 'role', 'too_many'].includes(error.code) ? error.text : error.code === 'unknown' ? '' : t('imports.noAnswer');
+    const unsure = state.unknown.length;
+    const tally = () => [why, t('imports.tally', { ...n, not: number(state.total - state.done - state.unsure), unsure: number(state.unsure) }), rest ? t('imports.unsent') : ''].filter(Boolean).join(' ');
+    const head = h('p', { class: error || rest || unsure ? 'bad' : 'ok', tabindex: '-1', role: 'alert' },
+      unsure ? tally() : error ? t('imports.broke', { why, ...n }) : rest ? t('imports.stopped', n) : t('imports.done', { n: state.done }));
     const lines = (key, items, line) => (items.length ? h('div', null, h('h3', null, t(key, { n: number(items.length) })),
       h('ul', { class: 'plainlist' }, items.slice(0, 200).map((x) => h('li', { dir: 'auto' }, t(x.follows ? 'imports.followsLine' : x.path === '' && (x.code || 'exists') === 'exists' ? 'imports.takenLine' : line, { why: x.why, cerd: x.cerd, field: x.path || t('imports.school'), other: x.follows, now: norm(x.now) || t('imports.empty') }))))) : null);
     const undoable = state.saved.filter((i) => !('' in i.set) && !i.for);
@@ -557,6 +687,7 @@ export function render(el, ctx) {
     const undo = undoCount ? button(t('imports.undo', { n: undoCount }), { onclick: () => putBack(undoable, undoCount, undo, undone) }) : null;
     fill(area, head,
       rest ? button(t('imports.saveRest'), { class: 'primary', onclick: () => run(queue, state) }) : null,
+      doubtful(state.unknown),
       lines('imports.conflicts', state.conflicts, 'imports.conflictLine'),
       lines('imports.refused', state.refused, 'imports.refusedLine'),
       lines('imports.noPhone', state.nophone.map((cerd) => ({ cerd })), 'imports.noPhoneLine'),
@@ -565,15 +696,29 @@ export function render(el, ctx) {
     head.focus();
   }
 
+  const doubtful = (items) => (items.length ? h('div', null, h('h3', null, t('imports.unknownTitle')), h('p', null, t('imports.unknownText')),
+    h('ul', { class: 'plainlist' }, items.slice(0, 200).map((x) => h('li', { dir: 'auto' }, t('imports.unknownLine', { cerd: x.cerd, field: x.path || t('imports.school') })))),
+    items.length > 200 ? h('p', null, t('imports.unknownMore', { n: number(items.length - 200) })) : null) : null);
+
   async function putBack(items, total, pressed, out) {
+    if (saving) return;
     pressed.disabled = true;
+    file.disabled = true;
     const queue = inOrder(items.map((i) => ({ file: i.file, cerd: i.cerd, to: i.to, set: { ...i.was }, was: { ...i.set }, n: i.n })));
-    const state = { done: 0, saved: [], conflicts: [], refused: [], nophone: [], added: new Set() };
+    const state = { done: 0, saved: [], conflicts: [], refused: [], unknown: [], unsure: 0, nophone: [], added: new Set() };
     saving = true;
     const error = await saveAll(queue, state, () => {}, () => false);
     saving = false;
     const n = state.done;
     pressed.disabled = false;
+    file.disabled = false;
+    // used: only what could not be sent stays for another try
+    if (!error || state.unknown.length) last = null;
+    else if (last && n) last = { ...last, items: queue.map((q) => ({ ...q, set: q.was, was: q.set })), count: queue.reduce((s, q) => s + countOf(q), 0) };
+    if (state.unknown.length) {
+      pressed.remove();
+      return fill(out, h('p', { class: 'bad' }, t('imports.undoUnknown', { n: number(n), not: number(total - n - state.unsure), unsure: number(state.unsure), total: number(total) })), doubtful(state.unknown));
+    }
     if (error) return fill(out, h('p', { class: 'bad' }, error.text || t('errors.server')));
     pressed.remove();
     fill(out, h('p', null, n === total ? t('imports.undone', { n }) : t('imports.undoPartly', { n: number(n), total: number(total) })));

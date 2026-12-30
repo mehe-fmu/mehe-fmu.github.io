@@ -91,7 +91,9 @@ export function render(el, ctx) {
       const label = T('f.' + k) + ': ' + (k === 'q' ? v : (filterValues(k).find(([x]) => x === v) || [v, v])[1]);
       return h('button', { type: 'button', class: 'tag', 'data-focus': 'tag-' + k, 'aria-label': T('remove', { filter: label }), onclick: () => setFilter(k, '') }, h('span', { dir: 'auto' }, label), h('span', { class: 'x', 'aria-hidden': 'true' }, '×'));
     });
-    return [box('filters', T('filters', { n: active.length }), h('div', { class: 'filters' }, field(T('f.q'), search), boxes)),
+    const unread = ['model', 'sufa', 'connect'].includes(state.filters.prog) && !store.can('notes') && !E.schools.some((s) => s.x?.comments);
+    return [unread ? h('p', { class: 'warn' }, T('noComments')) : null,
+      box('filters', T('filters', { n: active.length }), h('div', { class: 'filters' }, field(T('f.q'), search), boxes)),
       tags.length ? h('div', { class: 'tags' }, tags, button(T('clear'), { class: 'plain', 'data-focus': 'clear', onclick: () => { state.filters = {}; changed(true); } })) : null];
   }
 
@@ -115,7 +117,7 @@ export function render(el, ctx) {
     h('small', null, T('cerd', { cerd: s.cerd }), s.caza ? [', ', arabic(s.caza)] : null, extra));
   const toMap = () => { keep(); location.hash = '#/map/priorities'; };
   const actions = (n, mapOff, csvLabel, exportFn, more) => h('div', { class: 'actions' },
-    button(T('showMap'), { class: 'primary', 'data-focus': 'map', disabled: mapOff, onclick: toMap }),
+    store.can('map') ? button(T('showMap'), { class: 'primary', 'data-focus': 'map', disabled: mapOff, onclick: toMap }) : null,
     button(csvLabel, { 'data-focus': 'csv', disabled: !n, onclick: exportFn }), more);
 
   const extraHead = { furn: 'col.ready', ict: 'col.lab', solar: 'col.solar' };
@@ -241,15 +243,15 @@ export function render(el, ctx) {
     const seen = state.base?.[type] || stored(type);
     const was = Object.fromEntries(Object.keys(set).map((path) => [path, seen[path]]));
     const change = { file: 'settings', id: 'weights', set, was }, label = T('type.' + type);
-    const failed = (e) => { data(); if (e.code === 'conflict') { draw(); (state.base ||= {})[type] = stored(type); keep(); } else draw(); toast(e.text || t('errors.server'), true); };
+    const failed = (e, undoing) => { data(); if (e.code === 'conflict') { draw(); (state.base ||= {})[type] = stored(type); keep(); } else draw(); toast(undoing && e.code === 'conflict' ? t('edit.undoConflict') : e.text || t('errors.server'), true); };
     pressed.disabled = true;
     try {
-      await store.save([change]);
+      await store.saveOrThrow([change]);
       delete state.weights[type]; delete state.unit[type];
       data(); changed(true);
       controls.querySelector('[data-focus=box-weights]')?.focus();
       toast(T('saved'), false, { label: T('undo', { type: label }), run: async () => {
-        try { await store.save([store.reverse(change)]); data(); draw(); toast(T('undone', { type: label })); } catch (e) { failed(e); }
+        try { await store.saveOrThrow([store.reverse(change)]); data(); draw(); toast(T('undone', { type: label })); } catch (e) { failed(e, true); }
       } });
     } catch (e) { failed(e); }
   }

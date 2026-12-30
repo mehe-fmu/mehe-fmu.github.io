@@ -1,6 +1,6 @@
 // All schools: search, filters, chosen columns, change one field for many, export.
 import * as store from '../store.js';
-import { h, fill, button, field, select, arabic, number, date, assignedName, named, empty, toast, csv, download, keepFocus, invalid, control, parse, extras, guard, shownValue, saveWithUndo } from '../ui.js';
+import { h, fill, button, field, select, arabic, number, date, assignedName, named, empty, toast, csv, download, keepFocus, invalid, control, parse, extras, guard, shownValue, saveWithUndo, clearToast } from '../ui.js';
 import { t, addWords } from '../words.js';
 import words from '../words/list.js';
 import { FIELDS, SECTIONS_UI, fieldById, valueOf, pathOf, blank, mirrors, suggestions, shelterNow } from '../fields.js';
@@ -26,9 +26,18 @@ const selected = new Set();
 const get = (id, s) => valueOf(fieldById.get(id), s);
 const yesNo = (v) => (blank(v) ? 'missing' : /^(yes|x+)$/i.test(String(v).trim()) ? 'Yes' : 'No');
 const damageName = (d) => t('today.damage.' + (d === 'missing' ? 'missing' : d.toLowerCase()));
+// Only what the person's areas hold is offered: a hidden value must never read as "not recorded".
+const BASIC = ['cerd', 'name', 'gov', 'caza', 'type', 'status', 'x.merged_with'];
+const seesField = (id) => BASIC.includes(id) || (fieldById.has(id) && store.can(fieldById.get(id).area));
+// "Assigned to" comes from two files: shown only to who receives both.
+const seesAssigned = () => store.can('assignments') || (store.can('tracker') && store.can('lots'));
+const FILTER_OF = { damage: 'damage', own: 'own', shelter: 'shelterNow', cluster: 'mcluster', shift: 'students_am', solar: 'solar', internet: 'internet', cost: 'c_total' };
+const seesFilter = (k) => (k === 'assigned' ? seesAssigned() : !FILTER_OF[k] || seesField(FILTER_OF[k]));
 
 export function render(el, ctx) {
-  const admin = ctx.canEdit;
+  // What this person may change for many schools at once. Without any, there is nothing to tick.
+  const editable = FIELDS.filter((x) => !x.readonly && !x.alias && x.type !== 'list' && x.type !== 'phone' && x.id !== 'name' && store.can(x.area, 2));
+  const bulkOn = editable.length > 0;
   const colsKey = 'fmu.cols.' + ctx.user.id;
   let cols = USUAL;
   try { const kept = JSON.parse(localStorage.getItem(colsKey)); if (Array.isArray(kept)) cols = [...new Set(kept.map((c) => (c === 'cost' ? 'c_total' : c)))]; } catch { /* the usual ones */ }
@@ -45,13 +54,15 @@ export function render(el, ctx) {
       page = 0; more = true; selected.clear();
     }
   } catch { /* nothing asked */ }
+  for (const k of KEYS) if (!seesFilter(k)) f[k] = '';
+  if (f.missing && !seesField(f.missing)) f.missing = '';
 
   // ---- columns: the fields, and two made from several values
   const COLS = new Map([['cerd', { id: 'cerd', label: t('labels.cerd'), value: (s) => s.cerd }]]);
-  COLS.set('assigned', { id: 'assigned', label: t('list.assignedCol'), value: (s) => (partners.get(s.cerd) || []).join(', ') });
-  for (const x of FIELDS) if (!COLS.has(x.id) && x.id !== 'name') COLS.set(x.id, { ...x, value: (s) => valueOf(x, s) });
+  if (seesAssigned()) COLS.set('assigned', { id: 'assigned', label: t('list.assignedCol'), value: (s) => (partners.get(s.cerd) || []).join(', ') });
+  for (const x of FIELDS) if (!COLS.has(x.id) && x.id !== 'name' && seesField(x.id)) COLS.set(x.id, { ...x, value: (s) => valueOf(x, s) });
   // The column shows what counts, not only what was set by hand.
-  COLS.set('shelterNow', { ...fieldById.get('shelterNow'), emptyLabel: null, value: shelterNow });
+  if (seesField('shelterNow')) COLS.set('shelterNow', { ...fieldById.get('shelterNow'), emptyLabel: null, value: shelterNow });
   const cellText = (c, v) => {
     if (blank(v) && c.emptyLabel) return c.emptyLabel;
     if (blank(v)) return c.id === 'assigned' && store.loaded('partners') ? t('school.nobody') : '';
@@ -94,7 +105,7 @@ export function render(el, ctx) {
     node.value = f[key];
     node.addEventListener(event, () => { f[key] = node.value; if (key === 'gov') f.caza = ''; changed(); });
     boxes[key] = node;
-    return field(t('list.f.' + key), node);
+    return seesFilter(key) ? field(t('list.f.' + key), node) : null;
   };
   const any = ['', t('list.any')];
   const yn = () => select([any, ['Yes', t('list.yes')], ['No', t('list.no')], ['missing', t('list.missingValue')]], '');
@@ -109,7 +120,7 @@ export function render(el, ctx) {
     box('shift', select([any, ['pm', t('list.shift.pm')], ['am', t('list.shift.am')], ['missing', t('list.shift.missing')]], '')),
     box('solar', yn()), box('internet', yn()),
     box('cost', select([any, ['with', t('list.cost.with')], ['without', t('list.cost.without')]], '')),
-    box('missing', select([any, ...MISSING.map((id) => [id, t('list.missing', { field: t('labels.' + id).toLowerCase() })])], '')));
+    box('missing', select([any, ...MISSING.filter(seesField).map((id) => [id, t('list.missing', { field: t('labels.' + id).toLowerCase() })])], '')));
   const moreButton = button(t('common.moreFilters'), { 'aria-expanded': String(more), 'aria-controls': 'list-more', onclick: () => { more = !more; moreBox.hidden = !more; moreButton.setAttribute('aria-expanded', String(more)); } });
   const filterToggle = button(t('tracker.filters'), { class: 'filter-toggle', 'aria-expanded': 'false', 'aria-controls': 'list-set', onclick: () => filterToggle.setAttribute('aria-expanded', String(filterSet.classList.toggle('open'))) });
   const filterSet = h('div', { class: 'filter-set', id: 'list-set' },
@@ -133,7 +144,7 @@ export function render(el, ctx) {
     const group = (title, list) => h('fieldset', null, h('legend', null, title), list.map(tick));
     fill(columnsMenu, h('p', { class: 'hint' }, t('list.columnsHint')),
       button(t('list.defaults'), { onclick: () => { keepCols(USUAL); drawColumns(); } }),
-      group(t('list.title'), ['cerd', 'assigned'].map((id) => COLS.get(id))),
+      group(t('list.title'), ['cerd', 'assigned'].map((id) => COLS.get(id)).filter(Boolean)),
       SECTIONS_UI.map((s) => { const list = [...COLS.values()].filter((c) => c.section === s.id && c.id !== 'cerd'); return list.length ? group(s.title, list) : null; }));
   }
   const sortBox = h('select', null);
@@ -142,7 +153,7 @@ export function render(el, ctx) {
 
   el.append(
     h('div', { class: 'phead' }, h('h1', null, t('list.title')), h('div', { class: 'actions' },
-      admin ? button(t('school.addSchool'), { class: 'primary', 'data-focus': 'add-school', onclick: async (e) => { const opener = e.currentTarget; (await import('./school.js')).addSchool({ opener }); } }) : null,
+      ctx.admin ? button(t('school.addSchool'), { class: 'primary', 'data-focus': 'add-school', onclick: async (e) => { const opener = e.currentTarget; (await import('./school.js')).addSchool({ opener }); } }) : null,
       button(t('list.export'), { onclick: exportCsv }))),
     h('div', { class: 'searchrow' }, box('q', search, 'input'), filterToggle),
     filterSet, tags,
@@ -150,7 +161,7 @@ export function render(el, ctx) {
       h('label', { class: 'sortby' }, h('span', null, t('list.sortBy')), sortBox), reverseButton,
       button(t('list.columns'), { popovertarget: 'columns-menu' }))),
     columnsMenu, undoBar, results);
-  const bulk = admin ? buildBulk() : null;
+  const bulk = bulkOn ? buildBulk() : null;
   if (bulk) el.append(bulk.el);
 
   function options(node, values, key) {
@@ -246,15 +257,15 @@ export function render(el, ctx) {
       h('button', { type: 'button', class: 'sort', 'data-focus': 'sort-' + c.id, onclick: () => { down = sort === c.id && !down; sort = c.id; changed(); } }, c.label, sort === c.id ? h('span', { 'aria-hidden': 'true' }, down ? ' ▼' : ' ▲') : null));
     const go = (by) => { page += by; draw(); results.scrollIntoView({ block: 'start' }); results.querySelector('tbody a')?.focus(); };
     fill(results,
-      h('div', { class: 'scroll' }, h('table', { class: 'sl' + (admin ? ' admin' : ''), role: 'table', 'aria-label': t('list.title') },
+      h('div', { class: 'scroll' }, h('table', { class: 'sl' + (bulkOn ? ' admin' : ''), role: 'table', 'aria-label': t('list.title') },
         h('thead', null, h('tr', { role: 'row' },
-          admin ? h('th', { class: 'c-sel', role: 'columnheader' }, tick(t('tracker.selectPage'), shown.every((s) => selected.has(s.cerd)), (e) => toggle(shown, e.target.checked), 'page'), h('span', { class: 'cards-only', 'aria-hidden': 'true' }, t('tracker.selectPage'))) : null,
+          bulkOn ? h('th', { class: 'c-sel', role: 'columnheader' }, tick(t('tracker.selectPage'), shown.every((s) => selected.has(s.cerd)), (e) => toggle(shown, e.target.checked), 'page'), h('span', { class: 'cards-only', 'aria-hidden': 'true' }, t('tracker.selectPage'))) : null,
           head(nameCol), chosen.map(head))),
         h('tbody', null))),
       pager(shown));
     const body = results.querySelector('tbody');
     const row = (s) => h('tr', { role: 'row', class: selected.has(s.cerd) ? 'on' : null },
-          admin ? h('td', { class: 'c-sel', role: 'cell' }, tick(t('list.selectSchool', { school: s.name || s.cerd }), selected.has(s.cerd), (e) => pick(s, e), 'sel-' + s.cerd)) : null,
+          bulkOn ? h('td', { class: 'c-sel', role: 'cell' }, tick(t('list.selectSchool', { school: s.name || s.cerd }), selected.has(s.cerd), (e) => pick(s, e), 'sel-' + s.cerd)) : null,
           h('td', { class: 'c-name', role: 'cell' }, h('a', { href: '#/school/' + encodeURIComponent(s.cerd), 'data-focus': 'school-' + s.cerd, onclick: () => { scrollAt = window.scrollY; } }, arabic(s.name || t('tracker.cerd', { cerd: s.cerd }), 'b'))),
           chosen.map((c) => {
             const v = c.value(s), text = cellText(c, v);
@@ -270,7 +281,7 @@ export function render(el, ctx) {
         rows.length > PAGE ? [button(t('tracker.previous'), { 'data-focus': 'prev', disabled: page === 0, onclick: () => go(-1) }),
           h('span', null, t('tracker.range', { from: number(page * PAGE + 1), to: number(page * PAGE + shown.length), total: number(rows.length) })),
           button(t('tracker.next'), { 'data-focus': 'next', disabled: (page + 1) * PAGE >= rows.length, onclick: () => go(1) })] : null,
-        admin ? button(t('list.selectAll', { n: rows.length }), { class: 'plain', 'data-focus': 'all', onclick: () => toggle(rows, true) }) : null);
+        bulkOn ? button(t('list.selectAll', { n: rows.length }), { class: 'plain', 'data-focus': 'all', onclick: () => toggle(rows, true) }) : null);
     }
   }
   function exportCsv() {
@@ -286,33 +297,35 @@ export function render(el, ctx) {
     toast(t('tracker.exported', { n: rows.length }));
   }
 
-  // ---- change one field for the selected schools (administrators)
+  // ---- change one field for the selected schools
   function offerUndo(changes, label) {
     const message = h('div', { class: 'msg', role: 'alert' });
     let todo = changes.filter((c) => !c.keep);
     const undo = button(t('bulk.undo'), { 'data-focus': 'undo', onclick: async () => {
       undo.disabled = true; fill(message);
+      clearToast();
       try {
-        await saveWithUndo(todo.map(store.reverse), {});
-        if (todo.length === changes.filter((c) => !c.keep).length) fill(undoBar); else undo.remove();
+        await saveWithUndo(todo.map(store.reverse), { undoing: true });
+        if (todo.length === changes.filter((c) => !c.keep).length) fill(undoBar); else { undo.remove(); line.remove(); }
         toast(t('list.undoneN', { field: label, n: new Set(todo.map((c) => c.cerd)).size }));
         search.focus();
       } catch (e) {
         undo.disabled = false;
+        if (e.done) line.remove(); // partly put back: what it said is no longer true
         const bad = [...new Set((e.data?.items || []).map((x) => todo[x.i]?.cerd).filter(Boolean))];
         const rest = todo.filter((c) => !bad.includes(c.cerd));
         const other = bad.length && rest.length ? button(t('list.undoOthers', { n: rest.length }), { onclick: () => { todo = rest; other.remove(); undo.click(); } }) : null;
-        fill(message, h('p', { class: 'bad' }, bad.length ? t('bulk.undoBlocked', { schools: bad.slice(0, 20).map((c) => t('tracker.cerd', { cerd: c })).join(', ') }) : e.text || t('errors.server')), other);
+        fill(message, h('p', { class: 'bad' }, bad.length ? t('bulk.undoBlocked', { schools: bad.slice(0, 20).map((c) => t('tracker.cerd', { cerd: c })).join(', ') }) : e.code === 'conflict' ? t('bulk.undoConflict') : e.text || t('errors.server')), other);
         other?.focus();
       }
     } });
-    fill(undoBar, h('p', null, t('list.changed', { field: label, n: new Set(changes.map((c) => c.cerd)).size })), undo,
+    const line = h('p', null, t('list.changed', { field: label, n: new Set(changes.map((c) => c.cerd)).size }));
+    fill(undoBar, line, undo,
       button(t('common.close'), { class: 'plain', onclick: () => { fill(undoBar); search.focus(); } }), message);
     return undo;
   }
 
   function buildBulk() {
-    const editable = FIELDS.filter((x) => !x.readonly && !x.alias && x.type !== 'list' && x.type !== 'phone' && x.id !== 'name');
     const fieldBox = h('select', null, h('option', { value: '' }, t('list.choose')),
       SECTIONS_UI.map((s) => { const list = editable.filter((x) => x.section === s.id); return list.length ? h('optgroup', { label: s.title }, list.map((x) => h('option', { value: x.id }, x.label))) : null; }));
     const valueBox = h('div');

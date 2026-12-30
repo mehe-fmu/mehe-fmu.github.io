@@ -30,7 +30,8 @@ const loadScoring = async () => (await Promise.all([import('../scoring.js'), sto
 const money = (v) => (typeof v === 'number' || (typeof v === 'string' && v !== '')) && Number.isFinite(Number(v));
 
 export function render(el, ctx) {
-  const priorities = ctx.param === 'priorities';
+  const priorities = ctx.param === 'priorities' && ctx.can('priorities');
+  if (keep.colour === 'sel' && !ctx.can('priorities')) keep.colour = 'damage';
   if (priorities) { keep.colour = 'sel'; keep.view = null; keep.group = ''; keep.gov = keep.caza = keep.damage = keep.partner = ''; }
   else if (keep.fromPriorities) { keep.colour = 'damage'; keep.view = null; keep.group = ''; }
   keep.fromPriorities = priorities;
@@ -218,7 +219,7 @@ function build(holder, ctx, base, priorities, scoring) {
     keep.colour = id; keep.group = ''; apply(); keepFocus(holder, counts); draw(); listSoon();
   }
   function counts() {
-    fill(modes, Object.keys(CATS).map((id) => button(t('map.modes.' + id), { 'data-focus': 'mode-' + id, 'aria-pressed': String(keep.colour === id), onclick: () => colour(id) })));
+    fill(modes, Object.keys(CATS).filter((id) => id !== 'sel' || ctx.can('priorities')).map((id) => button(t('map.modes.' + id), { 'data-focus': 'mode-' + id, 'aria-pressed': String(keep.colour === id), onclick: () => colour(id) })));
     const on = filtered.filter((p) => p.xy), missing = filtered.length - on.length;
     const per = new Map();
     for (const p of on) per.set(catOf(p), (per.get(catOf(p)) || 0) + 1);

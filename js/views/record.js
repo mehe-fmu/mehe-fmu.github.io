@@ -1,6 +1,6 @@
 // Side panel: record one step of one assignment.
 import * as store from '../store.js';
-import { h, fill, button, field, select, rail, arabic, date, stepName, assignedName, pendingName, toast, named, openPanel, invalid, drafts } from '../ui.js';
+import { h, fill, button, field, select, rail, arabic, date, stepName, assignedName, pendingName, toast, named, openPanel, clearToast, invalid, drafts } from '../ui.js';
 import { t } from '../words.js';
 
 const find = (key) => (key.startsWith('cdr|') ? store.cdrAssignments() : store.assignments()).find((r) => r.key === key);
@@ -13,8 +13,7 @@ function announce(step, value, change, name) {
   const said = t(!value ? 'panel.didClear' : value.na ? 'panel.didNotNeeded' : 'panel.didRecord', { step: stepName(step) }) + '. ' + name;
   toast(said, false, { label: t('bulk.undo'), run: async () => {
     try {
-      const { failed } = await store.save([store.reverse(change)]);
-      if (failed.length) throw { text: t('errors.storage') };
+      await store.saveOrThrow([store.reverse(change)]);
       toast(t('panel.undone', { step: stepName(step) }) + '. ' + name);
     } catch (e) { toast(e.code === 'conflict' ? t('bulk.undoConflict') : e.text || t('errors.server'), true); }
   } });
@@ -24,6 +23,7 @@ function announce(step, value, change, name) {
 export function openRecord(key, opener, restore) {
   let row = find(key);
   if (!row || (restore && restore.owner !== store.userId())) return;
+  if (!store.can(row.file === 'cdr' ? 'lots' : 'tracker', 2) && !store.can('assignments', 2)) return; // the server would refuse
   const owner = store.userId();
   const { STEPS, str } = store;
   let step = restore?.step || store.progress(row.a).step || 'works';
@@ -146,12 +146,12 @@ export function openRecord(key, opener, restore) {
     controls.forEach((b) => (b.disabled = true));
     fill(submit, t('panel.submitting'));
     fill(message);
+    clearToast(); // the message of an earlier step must not stand beside what happens now
     try {
       // The change is built from what the person saw when they opened this step.
       const seen = { ...row, raw: { ...row.raw, track: { ...row.raw.track, [step]: base ?? undefined } } };
       const change = store.stepChange(seen, step, value, statusField.hidden ? '' : statusBox.value);
-      const { failed } = await store.save([change]);
-      if (failed.length) throw { text: t('errors.storage') };
+      await store.saveOrThrow([change]);
       busy = false; saved = true;
       dialog.close();
       announce(step, value, change, named(row.school, row.cerd));
