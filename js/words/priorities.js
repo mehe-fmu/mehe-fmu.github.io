@@ -20,6 +20,7 @@ export default {
     noCostIn: { one: '{n} damaged school has no cost estimate: ranked, never funded', other: '{n} damaged schools have no cost estimate: ranked, never funded' },
     assignedOut: { one: '{n} school already assigned is left out', other: '{n} schools already assigned are left out' },
     showMap: 'Show on map',
+    noComments: 'This programme is partly read from school comments, which are not shown to your account: some schools may be missing.',
     exportRank: 'Export ranking (CSV)',
     exported: { one: '{n} school exported', other: '{n} schools exported' },
 
@@ -37,7 +38,7 @@ export default {
     revert: 'Back to saved values',
     defaults: 'Original weights',
     saved: 'Weights saved for everyone',
-    theirs: 'Someone else saved new team values while you were trying yours: {summary}. Saving now replaces them.',
+    theirs: 'The team values were changed while you were trying yours: {summary}. Saving now replaces them.',
     undo: 'Undo save of {type} weights',
     undone: 'Previous {type} weights restored',
 

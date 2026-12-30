@@ -39,7 +39,7 @@ export default {
     undo: 'Undo changes to {name}',
     undone: 'Changes to {name} undone',
     nothing: 'Nothing was changed.',
-    conflict: 'Not saved. Someone else changed this lot a moment ago. Close this form, check their change, then edit again.',
+    conflict: 'Not saved. This lot was changed since you opened it. Close this form, check the change, then edit again.',
     badUrl: 'The tender page must start with https://',
     empty: 'No CDR lots are recorded yet.',
     noMatch: 'No lots match these filters.',
