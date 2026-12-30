@@ -47,7 +47,13 @@ textarea{resize:vertical}
 .group a{display:block;padding:6px 10px;border-radius:4px;color:var(--ink);text-decoration:none}
 .group a:hover{background:#dfe6ec}
 .group a[aria-current]{background:var(--blue);color:#fff;font-weight:600}
-.top{margin-inline-start:var(--side);display:flex;justify-content:flex-end;align-items:center;gap:16px;padding:8px 24px;border-bottom:1px solid var(--line)}
+/* Schools and its branches */
+.schools-toggle{font:inherit;font-weight:600;display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:14px;padding:6px 10px;border:0;border-radius:4px;background:none;color:var(--ink);cursor:pointer;text-align:start}
+.schools-toggle:hover{background:#dfe6ec}
+.schools-toggle .chevron{transform:rotate(-45deg);margin-inline-end:4px}
+.schools-toggle[aria-expanded=true] .chevron{transform:rotate(45deg)}
+.group .kids{margin:2px 0 4px;margin-inline-start:10px;padding-inline-start:6px;border-inline-start:2px solid var(--line);font-size:14px}
+.group .kids a{padding:4px 8px;line-height:1.35}.top{margin-inline-start:var(--side);display:flex;justify-content:flex-end;align-items:center;gap:16px;padding:8px 24px;border-bottom:1px solid var(--line)}
 .top .brand{display:none;margin-inline-end:auto}
 .checked{margin-inline-end:auto;color:var(--slate)}
 .user span{display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -273,7 +279,8 @@ html[dir=ltr] [dir=auto]:not(input,textarea){text-align:left}
   input[type=checkbox]{min-height:0;width:22px;height:22px}
   .tick{min-width:44px;min-height:44px}
   .tag{border-radius:22px}
-  .group a{display:flex;align-items:center;min-height:44px}
+  .group a,.group .kids a{display:flex;align-items:center;min-height:44px}
+  .schools-toggle{min-height:44px;margin-top:8px}
   .who a,.c-name a,.listfoot a,.page>p>a{display:flex;flex-direction:column;justify-content:center;min-height:44px}
   .filter-toggle{display:block}
   .filter-set{display:none}
