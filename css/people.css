@@ -1,0 +1,39 @@
+﻿/* People page */
+.people{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.person .who{min-width:0}
+.person .who>*{display:block;overflow-wrap:break-word}
+.person .who b{font-weight:600}
+.person .quiet{font-size:13px}
+.person .meta{font-size:13px;margin-top:2px}
+.person .reason{font-size:13px;color:var(--slate)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.person .confirm{grid-column:1/-1;border-top:1px solid var(--line);margin-top:0}
+.person .confirm .field{max-width:260px}
+.linkbox{border:2px solid var(--blue);border-radius:6px;padding:16px 16px 12px;margin:16px 0 0}
+.linkbox h2{margin:0 0 8px;font-size:18px}
+.linkbox h2:focus{outline:none}
+.copy{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.copy input{flex:1 1 260px;width:auto;font-size:13px}
+.matrix{border-collapse:collapse;width:100%;max-width:680px}
+.matrix th,.matrix td{text-align:start;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.matrix thead th{background:var(--plan);font-size:13px;font-weight:600}
+.matrix td{width:6.5em;white-space:nowrap}
+.table-wrap{overflow-x:auto}
+.warn{color:var(--warn)}
+@media (max-width:899px){
+  .person{grid-template-columns:minmax(0,1fr)}
+  .acts{justify-content:flex-start}
+}
+@media (max-width:699px){
+  .person{grid-template-columns:minmax(0,1fr)}
+  .acts{justify-content:flex-start}
+  .acts .btn{flex:1 1 auto}
+  .person .confirm .field{max-width:none}
+}
+
+.invite{max-width:480px;margin:0 0 8px}
+.invite-bar{margin:4px 0 12px}
+.person .meta{display:block}
+.person .meta.bad,.person .meta.warn{font-weight:600}
+
