@@ -1,0 +1,28 @@
+/* Branch pages. The table and the cards come from list.css (.sl). */
+.branch .about{color:var(--slate)}
+.branch .listhead .none-count{color:var(--warn);font-weight:600;margin:0}
+.branch .counts{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px}
+/* The table scrolls in its own box, so that its header stays in view. */
+.slist.branch-list .scroll{overflow:auto;min-height:60vh;max-height:max(320px,calc(100vh - 120px))}
+.branch-list .sl thead th{position:sticky;top:0;z-index:2;vertical-align:bottom}
+.branch-list .sl .c-name{min-width:170px;max-width:260px}
+.branch-list .sl .c-name small{display:block;color:var(--slate);font-size:13px}
+.branch-list .sl .c-long{min-width:180px}
+.branch-list .sl .c-long>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.branch-list .sl td.c-none{color:var(--warn)}
+.branch-list .sl .c-edit{position:sticky;inset-inline-end:0;background:#fff;text-align:end;width:1%}
+.branch-list .sl thead .c-edit{background:var(--plan);z-index:3}
+.branch-list .sl .c-edit .btn{min-height:30px;padding:3px 10px}
+@container (max-width:760px){
+  .slist.branch-list .scroll{max-height:none;min-height:60vh;overflow:visible}
+  .branch-list .sl thead th{display:none}
+  .branch-list .sl tbody .c-none{grid-column:1/-1}
+  .branch-list .sl tbody .c-long{min-width:0}
+  .branch-list .sl tbody .c-edit{grid-column:1/-1;position:static;width:auto;text-align:start;padding-top:4px}
+  .branch-list .sl .c-name{min-width:0}
+}
+@media (max-width:699px){
+  .branch-list .sl .c-edit .btn{min-height:44px;min-width:88px}
+  .branch .phead .actions a.btn{display:inline-flex;align-items:center;min-height:44px}
+}
+.branch a.btn{text-decoration:none;display:inline-flex;align-items:center}
