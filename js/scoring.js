@@ -196,7 +196,9 @@ export function scored(E, list, key, weights) {
   }
   const cands = list.filter((s) => s.damage !== 'Destroyed');
   const rStu = rankMap(cands, (s) => s.students || null);
-  const crowd = (s) => (s.students && (s.cap_m || s.cap) ? s.students / (s.cap_m || s.cap) : null);
+  // Two shifts use the same rooms: the busier one counts, or the total when neither is known.
+  const busy = (s) => Math.max(+s.students_am || 0, +s.students_pm || 0) || s.students;
+  const crowd = (s) => (busy(s) && (s.cap_m || s.cap) ? busy(s) / (s.cap_m || s.cap) : null);
   const rCrowd = rankMap(cands, crowd);
   const ratio = (s) => (s.students ? s.students / Math.max(1, devicesOf(E, s)) : null);
   const rRatio = rankMap(cands, ratio);
@@ -290,7 +292,8 @@ function otherFunding(E, s) {
 }
 export function evaluate(E, s, src = 'table', strict = false) {
   const pin = povertyOf(s, E.table)[src] ?? null, own = ownOf(E, s), grp = governorate(s), ll = E.longList.has(String(s.cerd)), sl = E.shortList.has(String(s.cerd));
-  const am = +(s.students_am || s.students || 0) || 0, pm = +(s.students_pm || 0) || 0, cap = +(s.cap_m || s.cap || 0) || 0;
+  const stored = 'students_stored' in s ? s.students_stored : s.students; // KfW counts the morning: never the total
+  const am = +(s.students_am || stored || 0) || 0, pm = +(s.students_pm || 0) || 0, cap = +(s.cap_m || s.cap || 0) || 0;
   const fails = [], checks = [];
   if ((s.type || 'School') !== 'School') fails.push(T('why.tvet'));
   if (grp === 'Beirut') fails.push(T('why.beirut'));

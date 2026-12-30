@@ -1,6 +1,7 @@
 // The data: loaded per section, kept in memory and in IndexedDB with its ETag.
 // Only the files the open page uses are checked again, every minute while the page is visible.
 import { api, request, session, ApiError } from './api.js';
+import { t } from './words.js';
 
 // One collator for every sort: building one per comparison is slow.
 export const compare = new Intl.Collator('en', { numeric: true }).compare;
@@ -18,7 +19,29 @@ export const damageOf = (school) => (DAMAGE.includes(school?.damage) ? school.da
 // Text from the data. A value of the wrong kind must never stop a page.
 export const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 
-const PERMS = { admin: '*', viewer: ['facts', 'phones', 'records', 'partners', 'cdr', 'lots', 'funds', 'settings', 'review'] };
+// ---- areas and levels (CONTRACT 10.1): 0 no access, 1 view, 2 edit. branch: listed under Schools. max: highest level.
+const BRANCHES = ['identity', 'buildings', 'rooms', 'wash', 'energy', 'damage', 'shelter', 'students', 'equipment', 'works', 'costs', 'notes', 'assignments'];
+export const AREAS = ['tracker', 'lots', 'identity', 'phones', 'buildings', 'rooms', 'wash', 'energy', 'damage', 'shelter', 'students', 'equipment', 'works', 'costs', 'notes', 'assignments', 'map', 'priorities', 'funding', 'gaps', 'excel']
+  .map((id) => ({ id, title: t('areas.' + id), branch: BRANCHES.includes(id), max: id === 'map' ? 1 : 2 }));
+// What a person may do. A server that does not send "access" yet: by the role.
+function accessOf(u) {
+  if (u.role === 'admin') return Object.fromEntries(AREAS.map((a) => [a.id, 2]));
+  if (u.access && typeof u.access === 'object') return u.access;
+  return u.role === 'viewer' ? Object.fromEntries(AREAS.map((a) => [a.id, a.id === 'excel' ? 0 : 1])) : {};
+}
+export const can = (area, level = 1) => !!user && (user.role === 'admin' ? level <= 2 : (user.access[area] || 0) >= level);
+// Changes whenever what the person may see changes: stored data of another access is never shown.
+export const accessKey = () => (user ? user.role + ':' + AREAS.map((a) => (can(a.id, 2) ? 2 : can(a.id) ? 1 : 0)).join('') : '');
+// The areas for which a file is asked for at all (some pages show values of other areas, 10.2). null: everybody.
+// The server decides what is in it; a file it refuses counts as empty.
+const READS = {
+  facts: null, settings: null, phones: ['phones'],
+  records: ['buildings', 'rooms', 'energy', 'equipment', 'shelter', 'notes', 'costs', 'priorities', 'funding', 'map', 'gaps', 'excel'],
+  partners: ['tracker', 'assignments', 'map', 'priorities', 'funding', 'gaps', 'excel'],
+  cdr: ['lots', 'assignments', 'priorities', 'funding', 'gaps', 'excel'],
+  lots: ['lots', 'assignments', 'priorities', 'funding', 'excel'],
+  funds: ['funding', 'priorities', 'excel'], review: ['gaps'],
+};
 const DB = 'fmu';
 const NEVER_STORED = ['phones.json']; // phone numbers stay in memory
 
@@ -64,10 +87,12 @@ export async function wipe() {
 }
 
 export async function start(u) {
+  u.access = accessOf(u);
   const owner = await idb('readonly', (s) => s.get('owner'));
-  if (owner !== undefined && (owner !== u.id + ' ' + u.role || !session.kept)) await wipe();
   user = u;
-  await idb('readwrite', (s) => s.put(u.id + ' ' + u.role, 'owner'));
+  const mine = u.id + ' ' + accessKey();
+  if (owner !== undefined && (owner !== mine || !session.kept)) { await wipe(); user = u; }
+  await idb('readwrite', (s) => s.put(mine, 'owner'));
   schedule();
 }
 
@@ -82,7 +107,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---- loading
-const may = (section) => user && (PERMS[user.role] === '*' || (PERMS[user.role] || []).includes(section));
+const may = (section) => !!user && section in READS && (!READS[section] || READS[section].some((a) => can(a)));
 const namesFor = (section) => (section === 'facts' ? SHARDS.map((s) => `facts/${s}.json`) : [`${section}.json`]);
 const namesOf = (sections) => sections.filter(may).flatMap(namesFor);
 
@@ -97,13 +122,17 @@ function pull(name) {
 }
 async function fetchFile(name) {
   const mine = generation, have = files.get(name);
-  const res = await request('/data/' + name, { etag: have?.etag });
+  let res;
+  try { res = await request('/data/' + name, { etag: have?.etag }); } catch (e) {
+    if (e.code !== 'role') throw e;
+    res = { status: 200, data: {}, etag: null, refused: true };
+  }
   if (mine !== generation) return false;
   checked.set(name, Date.now());
   if (res.status === 304) return false;
   const entry = { data: res.data || {}, etag: res.etag };
   put(name, entry);
-  remember(name, entry);
+  if (!res.refused) remember(name, entry);
   emit('change'); // each file is shown as soon as it arrives
   return true;
 }
@@ -138,7 +167,8 @@ export async function load(sections) {
 // The files the open page uses: the only ones the regular check asks about.
 export function watch(sections) { watched = namesOf(sections); }
 export const refresh = () => (user ? revalidate(watched.filter((n) => files.has(n))).catch(() => {}) : Promise.resolve());
-export const loaded = (section) => namesFor(section).every((n) => files.has(n));
+// A section the person may not read has nothing to wait for.
+export const loaded = (section) => !may(section) || namesFor(section).every((n) => files.has(n));
 
 export function on(event, fn) { const entry = { event, fn }; listeners.add(entry); return () => listeners.delete(entry); }
 function emit(event) { for (const l of [...listeners]) if (l.event === event) l.fn(); }
@@ -147,12 +177,19 @@ function emit(event) { for (const l of [...listeners]) if (l.event === event) l.
 const cleanTrack = (track) => Object.fromEntries(STEPS.filter((k) => track?.[k] && typeof track[k] === 'object')
   .map((k) => [k, { d: str(track[k].d), n: str(track[k].n), by: str(track[k].by), na: track[k].na === true }]));
 
+// 'Students, total' is morning plus afternoon. The stored "students" counts only when neither is known, and is never written.
+const known = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
+export function totalStudents(fact) {
+  const am = fact?.students_am, pm = fact?.students_pm;
+  return known(am) || known(pm) ? (known(am) ? Number(am) : 0) + (known(pm) ? Number(pm) : 0) : fact?.students;
+}
+
 function schoolList() {
   if (schoolMap) return schoolMap;
   schoolMap = new Map();
   for (const shard of SHARDS) {
     for (const [cerd, fact] of Object.entries(files.get(`facts/${shard}.json`)?.data || {})) {
-      schoolMap.set(cerd, { ...fact, cerd, name: str(fact?.name), gov: str(fact?.gov), caza: str(fact?.caza), type: str(fact?.type) });
+      schoolMap.set(cerd, { ...fact, cerd, name: str(fact?.name), gov: str(fact?.gov), caza: str(fact?.caza), type: str(fact?.type), students: totalStudents(fact), students_stored: fact?.students });
     }
   }
   return schoolMap;
@@ -293,7 +330,7 @@ function takeReply(res, chunk) {
   return current;
 }
 
-// Returns { saved: [i], failed: [{i, error}] }. Throws ApiError when nothing was saved.
+// Returns { saved: [i], failed: [{i, error}] }. Throws ApiError when the whole request failed. Items can all be in "failed".
 export async function save(changes) {
   const saved = [], failed = [], current = new Set();
   try {
@@ -328,4 +365,15 @@ export async function save(changes) {
     if (user) await revalidate(names).catch(() => {});
   }
   return { saved, failed };
+}
+
+// The one rule for a save that may not have worked: with nothing saved it throws, with the code of the reason
+// ("unknown" when that is so for any item). What it returns has at least one item saved.
+export async function saveOrThrow(changes) {
+  const res = await save(changes);
+  if (res.saved.length || !res.failed.length) return res;
+  const code = res.failed.some((f) => f.error === 'unknown') ? 'unknown' : res.failed[0].error;
+  const error = new ApiError(code, 0, { items: res.failed.filter((f) => f.error === 'conflict' && f.path !== undefined) });
+  if (code === 'exists') error.words = 'existsSchool';
+  throw error;
 }

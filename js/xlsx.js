@@ -6,6 +6,7 @@
 // Text is always written as text: leading zeros stay and nothing runs as a formula.
 
 import { DAMAGE } from './store.js';
+import { FIELDS } from './fields.js';
 
 // part and total: unpacked bytes. Larger files freeze the page long before they can be read.
 export const LIMITS = { file: 30e6, part: 60e6, total: 120e6, rows: 100000, cols: 2000, cells: 1.5e6, links: 100000, sheets: 40 };
@@ -375,7 +376,7 @@ export function writeXlsx(sheets, { compress = false } = {}) {
 }
 
 // ---- the master sheet's columns, by name (tools/columns.json). "@a1" and so on are the repeated groups.
-const SHEET = `CERD|k:cerd~longitude|k:lng~lattitude|k:lat~Province|k:gov~CASA|k:caza~مديرية|k:level~inclusif|x:inclusive_school~name|k:name~remarks|x:remarks_sheet~principal name|k:director~cell phone|p:director_tel~Schoo students capacity|k:cap_m~General Link|x:general_link~legal situation|k:legal~Status|k:status~Notes|k:notes_m~Remarks2|x:remarks_2~*|x:negotiation_outcome~Eligible for light reconstruction|k:light_recon~rehab 2023-2024|x:rehab_2023_2024~list for EMERGENCY|x:emergency_list~Status2|x:status_2~remarks (english)|k:remarks~remarks2 (arabic)|x:remarks_ar~UNICEF consultant assesment|k:dm_unicef~was shelter(gis)|x:was_shelter_gis~recommondation|x:recommendation~Shelter 2026|x:shelter_2026~Shelter 2026 4-3-2026|x:shelter_2026_mar04~SHELTER ADDED|x:shelter_added~PPD comparision|x:ppd_comparison~Shelter 2024|x:shelter_2024~Shelter 2026.|x:shelter_2026_list~No Longer Shelter|k:sh_nolonger~Decomission Works|k:decom~Decision 2026-2027|k:decision~Cluster|k:mcluster~Damage|k:dm_master~Occupation Status / الحالة الأمنية|k:occupation~تم الدمج مع|x:merged_with~2026 Active Shelter|k:shelter26~Capacity|x:shelter_capacity~Current IDP|k:idp~@a1~@a2~Current Kitchen|x:current_kitchen~Focal point|x:kitchen_focal_point~Total Shelters|x:total_shelters~Total IDPs|x:total_idps~School works|x:school_works~@w~S2R2 biding (22 schools)|x:s2r2_bidding~Cost Estimate per School|k:cost_s2r2~notes2|x:notes_2~Re-opened school 27-03-2026 ONSITE|k:reopened~Alternative school|x:alternative_school~CERD2|x:alternative_school_cerd~Re-opened school ONLINE|x:reopened_online~WARZONE|k:warzone~GRADE 12 ON-SITE|x:grade12_onsite~MORNING SHIFT|x:morning_shift~Total students AM|k:students_am~GRADE 12 STUDENTS|x:grade12_students~CERD (afternoon)|x:cerd_afternoon~AFTERNOON SHIFT|x:afternoon_shift~Total students PM|k:students_pm~DEVICES BY UNICEF|x:devices_unicef~LAPTOPS|x:laptops_unicef~RECEIVING DATE|x:laptops_unicef_received~TABLETS|x:tablets_unicef~RECEIVING DATE2|x:tablets_unicef_received~CONNECTIVITY|x:connectivity~HYBRID|x:hybrid~# of classes to be provided with Hybrid equipment: 2 classes per cycle except for cycle 4/ 1 class per grade|x:hybrid_classes~TLIF|x:tlif~STEM|x:stem~ICT KIT 1 DEC 2025|x:ict_kit_1_dec2025~ICT KIT 2 DEC 2025|x:ict_kit_2_dec2025~ICT KIT 3 DEC 2025|x:ict_kit_3_dec2025~LAPTOPS DEC 2025|x:laptops_dec2025~METAL CAB. 65W DEC 2025|x:metal_cabinet_65w_dec2025~METAL CAB. 18W DEC 2025|x:metal_cabinet_18w_dec2025~DISTRIBUTION YEAR|x:distribution_year~ICT KITS|x:ict_kits~LAPTOPS2|x:laptops_2~TABLETS UNDER DL FROM EU|x:tablets_eu_distance_learning~TABLETS UNDER TLIF2|x:tablets_tlif2~METAL CAB. 65W|x:metal_cabinet_65w~METAL CAB. 18W|x:metal_cabinet_18w~COMMENTS|x:comments`;
+const SHEET = `CERD|k:cerd~longitude|k:lng~lattitude|k:lat~Province|k:gov~CASA|k:caza~مديرية|k:level~inclusif|x:inclusive_school~name|k:name~remarks|x:remarks_sheet~principal name|k:director~cell phone|p:director_tel~Schoo students capacity|k:cap_m~General Link|x:general_link~legal situation|k:legal~Status|k:status~Notes|k:notes_m~Remarks2|x:remarks_2~*|x:negotiation_outcome~Eligible for light reconstruction|k:light_recon~rehab 2023-2024|x:rehab_2023_2024~list for EMERGENCY|x:emergency_list~Status2|x:status_2~remarks (english)|k:remarks~remarks2 (arabic)|x:remarks_ar~UNICEF consultant assesment|k:dm_unicef~was shelter(gis)|x:was_shelter_gis~recommondation|x:recommendation~Shelter 2026|x:shelter_2026~Shelter 2026 4-3-2026|x:shelter_2026_mar04~SHELTER ADDED|x:shelter_added~PPD comparision|x:ppd_comparison~Shelter 2024|x:shelter_2024~Shelter 2026.|x:shelter_2026_list~No Longer Shelter|k:sh_nolonger~Decomission Works|k:decom~Decision 2026-2027|k:decision~Cluster|k:mcluster~Damage|k:dm_master~Occupation Status / الحالة الأمنية|k:occupation~تم الدمج مع|x:merged_with~2026 Active Shelter|k:shelter26~Capacity|x:shelter_capacity~Current IDP|k:idp~@a1~@a2~Current Kitchen|x:current_kitchen~Focal point|x:kitchen_focal_point~Total Shelters|x:total_shelters~Total IDPs|x:total_idps~School works|x:school_works~@w~S2R2 biding (22 schools)|x:s2r2_bidding~Cost Estimate per School|k:cost_s2r2~notes2|x:notes_2~Re-opened school 27-03-2026 ONSITE|k:reopened~Alternative school|x:alternative_school~CERD2|x:alternative_school_cerd~Re-opened school ONLINE|x:reopened_online~WARZONE|k:warzone~GRADE 12 ON-SITE|x:grade12_onsite~MORNING SHIFT|x:morning_shift~Total students AM|k:sheet_am~GRADE 12 STUDENTS|x:grade12_students~CERD (afternoon)|x:cerd_afternoon~AFTERNOON SHIFT|x:afternoon_shift~Total students PM|k:sheet_pm~DEVICES BY UNICEF|x:devices_unicef~LAPTOPS|x:laptops_unicef~RECEIVING DATE|x:laptops_unicef_received~TABLETS|x:tablets_unicef~RECEIVING DATE2|x:tablets_unicef_received~CONNECTIVITY|x:connectivity~HYBRID|x:hybrid~# of classes to be provided with Hybrid equipment: 2 classes per cycle except for cycle 4/ 1 class per grade|x:hybrid_classes~TLIF|x:tlif~STEM|x:stem~ICT KIT 1 DEC 2025|x:ict_kit_1_dec2025~ICT KIT 2 DEC 2025|x:ict_kit_2_dec2025~ICT KIT 3 DEC 2025|x:ict_kit_3_dec2025~LAPTOPS DEC 2025|x:laptops_dec2025~METAL CAB. 65W DEC 2025|x:metal_cabinet_65w_dec2025~METAL CAB. 18W DEC 2025|x:metal_cabinet_18w_dec2025~DISTRIBUTION YEAR|x:distribution_year~ICT KITS|x:ict_kits~LAPTOPS2|x:laptops_2~TABLETS UNDER DL FROM EU|x:tablets_eu_distance_learning~TABLETS UNDER TLIF2|x:tablets_tlif2~METAL CAB. 65W|x:metal_cabinet_65w~METAL CAB. 18W|x:metal_cabinet_18w~COMMENTS|x:comments`;
 const PARTS = { a: ['consultant', 'date', 'category', 'dmg_type', 'ramp', 'toilet', 'link'], w: ['focal', 'approval', 'date', 'type'] };
 const A1 = ['Consultant', 'Date of supervision', 'Category', 'Type of Damage', 'PWD Ramp', 'PWD toilet', 'Report Link'];
 const A2 = ['Consultant2', 'Date of Supervision2', 'Category2', 'Type of Damage2', 'PWD ramp2', 'PWD toilet2', 'report link2'];
@@ -394,7 +395,7 @@ export function columns(assess = 2, works = 6) {
 }
 
 // What the server lets an import change (server/worker.js).
-export const FACT_KEYS = new Set('name gov caza district type lat lng own damage director level ops pm mcluster am_st dec am pm_st decision students_am students students_pm st_pm legal cap cap_m reopened dm_master dm_unicef dm_cdr dm_mehe dm_upd dm_conflict dm_missing sh24 sh26_list shelter26 sh_active sh_nolonger decom warzone yellow assessed25 group alt remarks cluster st25 st26 lang light_recon c_total c_total_sheet c_func c_war c_bbb c_ts c_tw internet solar consultant consultant_m category dmg_type laptops desktops tablets area ramp ramp_m structural toilet toilet_m lift lot notes_m idp occupation status cost_s2r2 total_derived rent src'.split(' '));
+export const FACT_KEYS = new Set('name gov caza district type lat lng own damage director level ops pm mcluster am_st dec am pm_st decision students_am students students_pm st_pm legal cap cap_m reopened dm_master dm_unicef dm_cdr dm_mehe dm_upd dm_conflict dm_missing sh24 sh26_list shelter26 sh_active sh_nolonger decom warzone yellow assessed25 group alt remarks cluster st25 st26 lang light_recon c_total c_total_sheet c_func c_war c_bbb c_ts c_tw internet solar consultant consultant_m category dmg_type laptops desktops tablets area ramp ramp_m structural toilet toilet_m lift lot notes_m idp occupation status cost_s2r2 total_derived rent src sheet_am sheet_pm'.split(' '));
 export const NUMERIC = new Set('lat lng students students_am students_pm cap cap_m cost_s2r2 area desktops laptops tablets c_war c_func c_bbb c_total'.split(' '));
 export const YES = new Set('sh_nolonger shelter26 sh_active reopened light_recon warzone'.split(' '));
 export const DATES = new Set('laptops_unicef_received tablets_unicef_received'.split(' '));
@@ -468,6 +469,63 @@ export function convert(c, raw, old, link) {
     else if (typeof old === 'string') v = String(v);
   } else v = String(v);
   if (typeof v === 'string' && v.length > 2000) return { why: 'long' };
+  return same(v, old) ? null : { value: v };
+}
+
+// ---- the site's own columns: one header for every field, used by the export of all, the branch lists and the import
+function fieldColumn(f) {
+  const x = f.id.startsWith('x.');
+  return { kind: f.file === 'phones' ? 'p' : f.file === 'records' ? 'r' : x ? 'x' : 'k', key: x ? f.id.slice(2) : f.id, f };
+}
+let headers = null, byHeader = null;
+function makeHeaders() {
+  const count = new Map(), master = new Map(columns(9, 30).map((c) => [c.header.toLowerCase(), c.part ? 'list' : c.kind + ':' + c.key]));
+  for (const f of FIELDS) count.set(f.label.toLowerCase(), (count.get(f.label.toLowerCase()) || 0) + 1);
+  headers = new Map();
+  byHeader = new Map();
+  for (const f of FIELDS) {
+    // the field id in brackets where the label alone could mean something else
+    const c = fieldColumn(f), label = f.label.toLowerCase();
+    const header = count.get(label) > 1 || (master.has(label) && master.get(label) !== c.kind + ':' + c.key) ? `${f.label} [${f.id}]` : f.label;
+    headers.set(f.id, header);
+    if (f.type !== 'list') for (const h of [header, `${f.label} [${f.id}]`]) byHeader.set(h.toLowerCase(), c);
+  }
+}
+// The header of a field's column in every file this site writes.
+export function headerFor(id) { if (!headers) makeHeaders(); return headers.get(id) ?? id; }
+// The column a header of that kind means, or null.
+export function fieldOfHeader(head) { if (!byHeader) makeHeaders(); return byHeader.get(head.toLowerCase()) || null; }
+
+const YES_WORDS = ['yes', 'true', '\u0646\u0639\u0645'], NO_WORDS = ['no', 'false', '\u0644\u0627'];
+// One cell for one field, by the field's type. Nothing is guessed: null (nothing to say), { why, allowed? } or { value }.
+export function convertField(f, raw, old, link) {
+  if (f.type === 'link' && link) raw = link;
+  if (blank(raw) || same(raw, old)) return null;
+  const text = clean(raw, f.id.replace(/^x\./, ''));
+  const word = text.toLowerCase();
+  let v;
+  if (f.type === 'yesno' || f.type === 'bool') {
+    const yes = raw === true || YES_WORDS.includes(word);
+    if (!yes && raw !== false && !NO_WORDS.includes(word)) return { why: 'yesno' };
+    v = f.type === 'bool' ? yes : yes ? 'Yes' : 'No';
+  } else if (f.type === 'select') {
+    v = f.options.find((o) => o.toLowerCase() === word || f.labels?.[o]?.toLowerCase() === word);
+    if (v === undefined) return { why: 'word', allowed: f.options.map((o) => f.labels?.[o] || o).join(', ') };
+  } else if (f.type === 'int' || f.type === 'decimal' || f.type === 'money') {
+    // Arabic digits are digits
+    const s = text.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/,(?=\d{3}\b)/g, '');
+    v = Number(s);
+    const signed = f.id === 'lat' || f.id === 'lng' || f.id === 'alt';
+    if (!/^-?\d+(\.\d+)?$/.test(s) || (v < 0 && !signed) || (f.type === 'int' && !Number.isInteger(v))) return { why: f.type === 'int' ? 'whole' : 'number' };
+    if ((f.id === 'lat' && !(v >= 33 && v <= 34.75)) || (f.id === 'lng' && !(v >= 35 && v <= 36.7))) return { why: 'place' };
+  } else if (f.type === 'date') {
+    v = fullDate(raw);
+    if (v === null) return { why: 'date' };
+  } else {
+    if (f.type === 'link' && !/^https:\/\/\S+$/i.test(text)) return { why: 'link' };
+    if (text.length > 2000) return { why: 'long' };
+    v = typeof old === 'number' && NUM.test(text) ? Number(text) : text;
+  }
   return same(v, old) ? null : { value: v };
 }
 

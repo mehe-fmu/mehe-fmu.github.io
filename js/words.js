@@ -37,6 +37,7 @@ export const W = {
     lots: 'CDR lots',
     schools: 'Schools',
     list: 'Schools',
+    allSchools: 'All schools',
     map: 'Map',
     planning: 'Planning',
     priorities: 'Priorities',
@@ -49,6 +50,14 @@ export const W = {
     activity: 'Activity',
     signedInAs: 'Signed in as {name}',
     testData: 'Test data. Nothing on this page is real.',
+  },
+
+  // The parts of the website that access is given to (CONTRACT 10.1).
+  areas: {
+    tracker: 'Today and Partner tracker', lots: 'CDR lots', identity: 'Identity and contacts', phones: 'Phone numbers',
+    buildings: 'Buildings, ownership and rent', rooms: 'Rooms and playgrounds', wash: 'Accessibility and WASH', energy: 'Energy and water',
+    damage: 'Damage and assessments', shelter: 'Shelter', students: 'Students and shifts', equipment: 'Equipment', works: 'Works', costs: 'Costs',
+    notes: 'Notes', assignments: 'Partner and CDR assignments', map: 'Map', priorities: 'Priorities', funding: 'Funding', gaps: 'Data gaps', excel: 'Excel import and export',
   },
 
   signin: {
@@ -228,7 +237,8 @@ export const W = {
     confirmRecord: { one: 'Record "{step}" on {date} for 1 assignment?', other: 'Record "{step}" on {date} for {n} assignments?' },
     confirmNotNeeded: { one: 'Mark "{step}" not needed for 1 assignment?', other: 'Mark "{step}" not needed for {n} assignments?' },
     confirmReplace: { one: '1 of them already has this step. Its entry will be replaced.', other: '{n} of them already have this step. Their entries will be replaced.' },
-    partlySaved: 'Saved {saved}. Not saved {failed}: they are still selected. Try again.',
+    partlySaved: { one: 'Saved {saved}. Not saved 1: it is still selected. Try again.', other: 'Saved {saved}. Not saved {failed}: they are still selected. Try again.' },
+    partlyUnknown: { one: 'Saved {saved}. We do not know whether the other 1 was saved. Refresh the page and check it before you try again.', other: 'Saved {saved}. We do not know whether the other {failed} were saved. Refresh the page and check them before you try again.' },
     bulkSaved: { one: 'Step recorded for 1 assignment', other: 'Step recorded for {n} assignments' },
   },
 
@@ -273,7 +283,7 @@ export const W = {
     discard: 'Discard changes',
     keep: 'Keep typing',
     currently: 'Recorded now: {value}',
-    theirs: 'Their entry: {value}',
+    theirs: 'It is now: {value}',
     kept: 'What you typed is still here.',
     restored: 'Not saved yet. Your session ended. Check what you typed, then press Record step.',
     recordFor: 'Record step, {school}, {partner}, CERD {cerd}',
@@ -284,6 +294,7 @@ export const W = {
     noResults: 'No results. Try fewer filters.',
     error: 'This page could not be loaded. Try again.',
     noPermission: 'You do not have access to this page. Ask an administrator if you need it.',
+    notReady: 'This page is not ready yet.',
     offline: 'You are offline. Nothing new will be saved until you are back online.',
   },
 
@@ -297,7 +308,7 @@ export const W = {
     restore: 'Restore access',
     remove: 'Remove access',
     newLink: 'New sign-in link',
-    roles: { admin: 'Administrator', viewer: 'Viewer' },
+    roles: { admin: 'Administrator', viewer: 'Viewer', member: 'Member' },
   },
 
 
@@ -366,7 +377,7 @@ export const W = {
     emptySignIn: 'Enter your email and password.',
     unknown: 'We do not know whether this was saved. Refresh the page to see the latest state before you try again.',
     offline: 'You are offline. Nothing was saved. Connect to the internet, then try again.',
-    conflict: 'Not saved. Someone else changed this school a moment ago. Check their change, then save again.',
+    conflict: 'This value was changed since you opened it. Check it before you save again.',
     server: 'Something went wrong on the server. Nothing was saved. Try again. If it happens again, tell an administrator.',
     json: 'The page sent something the server could not read. Refresh the page and try again.',
     tooBig: 'The change is too large. Save fewer items at once.',
@@ -389,13 +400,13 @@ export const W = {
     notFound: 'This item no longer exists. Refresh the page.',
     token: 'The site cannot reach its storage because its access key is not valid. Tell an administrator. Nothing was saved.',
     storage: 'The site could not read or write its storage. Nothing was saved. Try again in a few minutes.',
-    busy: 'Someone else is saving at the same time. Wait a moment, then save again.',
+    busy: 'This was not saved, because the server was busy. Wait a moment, then save again.',
     full: 'The storage file is full. Tell an administrator. Nothing was saved.',
     passwordShort: 'Use at least 12 characters for the password.',
     passwordEasy: 'That password is too easy to guess. Avoid one repeated character and simple patterns such as 1234. Choose another password.',
     stepEmpty: 'The step has no date. Choose a date, or mark the step not needed, then save again.',
     date: 'Enter a real date, such as 2026-12-30.',
-    lastAdmin: 'The last administrator cannot be removed or made a viewer. Make someone else an administrator first.',
+    lastAdmin: 'The last administrator cannot be removed or given another role. Make someone else an administrator first.',
     noSchool: 'This school is not in the school list. Check the school number. Nothing was saved.',
     tooLong: 'This text is too long. Shorten it and try again.',
     link: 'Links must start with https://. Check the link and try again.',

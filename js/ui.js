@@ -1,7 +1,7 @@
 // Shared pieces. Text from data only ever goes in as text nodes.
 import { t, addWords } from './words.js';
 import editWords from './words/edit.js';
-import { STEPS, LATE_DAYS, str, save, reverse, diffChange, userId, file, fold, school as schoolOf, schoolsById } from './store.js';
+import { STEPS, LATE_DAYS, str, saveOrThrow, reverse, diffChange, userId, file, fold, school as schoolOf, schoolsById } from './store.js';
 
 addWords(editWords);
 
@@ -155,20 +155,23 @@ export const named = (school, cerd) => (school?.name ? '\u2068' + school.name + 
 
 // ---- saving with Undo
 // Saves the changes and offers to put them back. said and undone are whole sentences that name what changed.
-// Throws what store.save throws; a partial save throws { text, done }.
-export async function saveWithUndo(changes, { said, undone, after } = {}) {
-  const { saved, failed } = await save(changes);
+// Throws what store.saveOrThrow throws; a partial save throws { text, done }.
+// What to say when some were saved (or, for an Undo, put back) and some were not.
+export const partly = ({ saved, failed }, undoing) => t((undoing ? 'edit.undoPartly' : 'edit.partly') + (failed.some((f) => f.error === 'unknown') ? 'Unknown' : ''), { saved: saved.length, failed: failed.length, n: failed.length });
+// undoing: these changes put something back, so a partial save is worded that way.
+export async function saveWithUndo(changes, { said, undone, after, undoing } = {}) {
+  const { saved, failed } = await saveOrThrow(changes);
   const done = saved.map((i) => changes[i]).filter(Boolean);
   // A change marked keep protects something else and is not taken back.
   if (done.length && said) toast(said, false, { label: t('bulk.undo'), run: async () => {
     try {
-      const back = await save(done.filter((c) => !c.keep).map(reverse));
-      if (back.failed.length) throw { text: t('errors.storage') };
+      const back = await saveOrThrow(done.filter((c) => !c.keep).map(reverse));
+      if (back.failed.length) throw { text: partly(back, true) };
       toast(undone || t('edit.undone'));
       after?.();
     } catch (e) { toast(e.code === 'conflict' ? t('edit.undoConflict') : e.text || t('errors.server'), true); }
   } });
-  if (failed.length) throw { text: t('edit.partly', { saved: saved.length, failed: failed.length }), done };
+  if (failed.length) throw { text: partly({ saved, failed }, undoing), done };
   return done;
 }
 
@@ -237,7 +240,7 @@ export function parse(f, el) {
   if (f.type === 'phone' && !/^[\d +\/-]{1,60}$/.test(v)) return { error: t('errors.phone') };
   if (el.dataset.numeric) {
     const n = Number(v.replace(/,/g, ''));
-    return Number.isFinite(n) && (f.type === 'decimal' || (Number.isInteger(n) && n >= 0)) ? { value: n } : { error: t('edit.number') };
+    return Number.isFinite(n) && n >= 0 && (f.type === 'decimal' || Number.isInteger(n)) ? { value: n } : { error: t(f.type === 'decimal' ? 'edit.number' : 'edit.wholeNumber') };
   }
   if (f.type === 'link' && !/^https:\/\/\S+$/i.test(v)) return { error: t('errors.link') };
   return { value: v };
@@ -390,6 +393,7 @@ export function editPanel(spec) {
     busy = true; discard.hidden = true;
     submit.disabled = cancel.disabled = true;
     fill(submit, t('common.saving'));
+    clearToast(); // an earlier "saved" message must not stand beside what happens now
     try {
       await saveWithUndo(changes, { said: spec.said, undone: spec.undone });
       busy = false;
@@ -474,7 +478,8 @@ export function guard(box, cancel) {
   const drop = () => { question?.remove(); question = null; };
   const g = {
     box,
-    dirty: () => !box.closest('[hidden]') && [...before].some(([el, was]) => box.contains(el) && value(el) !== was),
+    // A form no longer in the page has nothing to lose: it never blocks anything.
+    dirty: () => box.isConnected && !box.closest('[hidden]') && [...before].some(([el, was]) => box.contains(el) && value(el) !== was),
     done: () => { drop(); snap(); },
     leave(then) {
       if (!g.dirty()) { g.done(); return then?.(); }
