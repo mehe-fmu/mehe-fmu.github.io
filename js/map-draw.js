@@ -1,4 +1,4 @@
-// Drawing helpers of the map page: the marks, the room a label needs, and the optional terrain pictures.
+// Drawing helpers of the map page: the marks, the numbers of a small selection, printing and the gestures.
 import { h } from './ui.js';
 
 const UNKNOWN = '#fff';
@@ -35,10 +35,12 @@ export function sprite(shape, colour, r, dpr, ring) {
     g.beginPath(); g.arc(0, 0, r + 3, 0, 7);
     g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#17212B'; g.stroke();
   }
+  // A white rim sets the mark off from the relief, the dark line keeps pale marks visible.
+  if (colour !== UNKNOWN) { path(r + 0.6); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); }
   path(r);
   g.fillStyle = colour; g.fill();
-  g.lineWidth = colour === UNKNOWN ? 1.5 : 1;
-  g.strokeStyle = colour === UNKNOWN ? '#66727e' : '#17212B';
+  g.lineWidth = colour === UNKNOWN ? 1.5 : 0.9;
+  g.strokeStyle = colour === UNKNOWN ? '#56626e' : '#17212B';
   g.stroke();
   sprites.set(key, c);
   return c;
@@ -50,46 +52,10 @@ export const swatch = (shape, colour) => {
   return c;
 };
 
-// Words over the map never overlap each other: the first come keeps its place. marks: [school, x, y], r their size.
-// With own given, the label also keeps off every other school's mark: it moves, or is left out.
-const hides = (box, marks, r, own) => marks.some(([p, x, y]) => p !== own && x + r > box[0] && x - r < box[2] && y + r > box[1] && y - r < box[3]);
-export function labeller(g, W, H, taken, visible, r) {
-  return (text, x, y, font, colour_, centre, dx = 0, own = undefined) => {
-    g.font = font;
-    const w = g.measureText(text).width, x0 = centre ? x - w / 2 : x + dx;
-    const moves = own === undefined ? [[0, 0]] : centre ? [[0, 0], [0, -20], [0, 20], [0, -38], [0, 38], [w / 2 + 14, 0], [-w / 2 - 14, 0]] : [[0, 0], [-w - 2 * dx, 0]];
-    for (const [mx, my] of moves) {
-      const left = x0 + mx, top = y + my;
-      const b = [left - 3, top - 9, left + w + 3, top + 9];
-      if (b[0] < 0 || b[2] > W || b[1] < 0 || b[3] > H || taken.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])
-        || (own !== undefined && hides(b, visible, r, own))) continue;
-      taken.push(b);
-      g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(text, left, top);
-      g.fillStyle = colour_; g.fillText(text, left, top);
-      return true;
-    }
-    return false;
-  };
-}
-
-// Terrain pictures are fetched only once the switch is on. Returns the picture when it is ready to draw.
-const pictures = new Map();
-export function picture(name, ready, failed) {
-  let img = pictures.get(name);
-  if (!img) {
-    img = new Image();
-    img.onload = ready;
-    img.onerror = () => { pictures.delete(name); failed(); };
-    img.src = new URL(`../${name}`, import.meta.url).href;
-    pictures.set(name, img);
-  }
-  return img.complete && img.naturalWidth ? img : null;
-}
-
 // Every school of a small selection gets its number: beside its mark, or further out with a line back to it.
 export function numberAll(g, marks, r, W, H, taken) {
   g.font = '600 13px "Segoe UI",Tahoma,sans-serif';
-  g.textBaseline = 'middle'; g.textAlign = 'center';
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.direction = 'ltr';
   const free = (b) => b[0] >= 0 && b[2] <= W && b[1] >= 0 && b[3] <= H && !taken.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
   const spots = [];
   for (const [rank, x, y] of [...marks].sort((a, b) => a[0] - b[0])) {
@@ -122,11 +88,11 @@ export function numberAll(g, marks, r, W, H, taken) {
 export function onPrint(ctx, before, after) {
   addEventListener('beforeprint', before);
   addEventListener('afterprint', after);
-  ctx.onLeave(() => { removeEventListener('beforeprint', before); removeEventListener('afterprint', after); });
+  ctx.onLeave(() => { removeEventListener('beforeprint', before); removeEventListener('afterprint', after); after(); });
 }
 
 // Mouse, fingers and keys on the map.
-export function gestures(canvas, { pan, zoom, tap, stop, reset }) {
+export function gestures(canvas, { pan, zoom, tap, stop, reset, back, hover }) {
   const points = new Map();
   let from = null, dragged = false, touch = false;
   const local = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
@@ -139,7 +105,8 @@ export function gestures(canvas, { pan, zoom, tap, stop, reset }) {
   });
   canvas.addEventListener('pointermove', (e) => {
     const before = points.get(e.pointerId);
-    if (!before) return;
+    if (!before) { if (e.pointerType === 'mouse') hover?.(local(e)); return; }
+    hover?.(null);
     const now = local(e);
     if (points.size === 1) {
       if (!dragged && Math.hypot(now[0] - from[0], now[1] - from[1]) < 6) return;
@@ -158,6 +125,7 @@ export function gestures(canvas, { pan, zoom, tap, stop, reset }) {
   const lift = (e) => points.delete(e.pointerId);
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener('pointerleave', () => hover?.(null));
   // On the click, not on lifting: a card drawn earlier would slide under the finger and take the click that follows.
   canvas.addEventListener('click', (e) => { if (!dragged) tap(local(e), touch ? 20 : 10); });
   canvas.addEventListener('wheel', (e) => {
@@ -172,7 +140,7 @@ export function gestures(canvas, { pan, zoom, tap, stop, reset }) {
     else if (e.key === '+' || e.key === '=') zoom(1.4);
     else if (e.key === '-' || e.key === '_') zoom(1 / 1.4);
     else if (e.key === '0' || e.key === 'Home') reset();
-    else return;
+    else if (e.key === 'Escape' && back?.()) { /* something was closed */ } else return;
     e.preventDefault();
   });
 }
