@@ -1,0 +1,27 @@
+// Words for the Today page in its new look (CONTRACT 12). Plain English, sentence case.
+export default {
+  todayPage: {
+    greet: { morning: 'Good morning, {name}', afternoon: 'Good afternoon, {name}', evening: 'Good evening, {name}' },
+    greetPlain: { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' },
+    counts: 'Counts of steps',
+    late: 'steps late at MEHE',
+    mehe: 'waiting for MEHE',
+    partners: 'waiting for partners',
+    gaps: 'assignments with a missing step',
+    showThem: 'Show them',
+    showing: 'Showing',
+    filterLate: 'steps late at MEHE',
+    filterGaps: 'assignments with a step not recorded, on either side',
+    showAll: 'Show all',
+    emptyLate: 'No step is late at MEHE.',
+    emptyGaps: 'No assignment has a step that was not recorded.',
+    next: 'Next: {step}',
+    lateDays: { one: 'Late, 1 day', other: 'Late, {n} days' },
+    inTracker: 'Open them in the partner tracker',
+    stepsDone: '{done} of {all} steps done',
+    nineSteps: 'The nine steps',
+    meaning: 'What do the steps mean?',
+    damageHead: 'Schools by damage',
+    damageHint: 'Choose a line to see those schools.',
+  },
+};
