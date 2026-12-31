@@ -1,0 +1,27 @@
+// Words of the shared edit panel and of saving with Undo (ui.js).
+export default {
+  edit: {
+    cdr: 'CDR',
+    freeText: 'Written as free text. Choose a school to replace it.',
+    pickSchool: 'Choose a school from the list, or type its CERD.',
+    itself: 'A school cannot be merged with itself.',
+    batch: 'batch {n}',
+    lot: 'lot {n}',
+    number: 'Enter a number, 0 or more, without words.',
+    wholeNumber: 'Enter a whole number, 0 or more, without words.',
+    required: 'Fill in this field.',
+    check: 'Not saved. Check the marked fields.',
+    theirs: 'Changed since you opened it. It is now: {value}',
+    again: 'What you typed is still here. Press Save again to replace it with yours.',
+    restored: 'Not saved yet. Your session ended. Check what you typed, then save.',
+    oldDate: 'Recorded as: {value}. It stays unless you choose a date.',
+    addRow: 'Add a row',
+    removeRow: 'Remove this row',
+    undone: 'Put back as it was',
+    undoConflict: 'Not undone. Someone changed this after you saved. Check it first.',
+    partly: 'Saved {saved}. Not saved {failed}. Try again.',
+    undoPartly: 'Put back {saved}. Not put back {failed}. Try again.',
+    undoPartlyUnknown: { one: 'Put back {saved}. We do not know whether the other 1 was put back. Refresh the page and check it.', other: 'Put back {saved}. We do not know whether the other {failed} were put back. Refresh the page and check them.' },
+  partlyUnknown: { one: 'Saved {saved}. We do not know whether the other 1 was saved. Refresh the page and check it before you try again.', other: 'Saved {saved}. We do not know whether the other {failed} were saved. Refresh the page and check them before you try again.' },
+  },
+};
