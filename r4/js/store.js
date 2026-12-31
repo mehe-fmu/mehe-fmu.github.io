@@ -43,11 +43,11 @@ export const accessKey = () => (user ? user.role + ':' + AREAS.map((a) => (can(a
 // The server decides what is in it; a file it refuses counts as empty.
 const READS = {
   facts: null, settings: null, phones: ['phones'],
-  records: ['buildings', 'rooms', 'energy', 'equipment', 'shelter', 'notes', 'costs', 'priorities', 'funding', 'map', 'gaps', 'excel'],
-  partners: ['tracker', 'assignments', 'map', 'priorities', 'funding', 'gaps', 'excel'],
-  cdr: ['lots', 'assignments', 'priorities', 'funding', 'gaps', 'excel'],
-  lots: ['lots', 'assignments', 'priorities', 'funding', 'excel'],
-  funds: ['funding', 'priorities', 'excel'], review: ['gaps'],
+  records: ['buildings', 'rooms', 'energy', 'equipment', 'shelter', 'notes', 'costs', 'priorities', 'funding'],
+  partners: ['tracker', 'assignments', 'map', 'priorities', 'funding'],
+  cdr: ['lots', 'assignments', 'priorities', 'funding'],
+  lots: ['lots'],
+  funds: ['funding'], review: ['gaps'],
   survey: ['equipment', 'energy', 'rooms', 'damage'], docs: ['identity', 'buildings', 'rooms', 'damage', 'works', 'costs', 'assignments'],
 };
 // A server without these files yet: the same as an empty file.

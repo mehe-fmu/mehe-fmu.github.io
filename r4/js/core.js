@@ -366,7 +366,8 @@ async function route(first) {
   const show = (...content) => fill(main, h('h1', null, group ? group.title : title), ...content);
   const done = () => { status(); if (!first) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); } };
   if (branch && may(branch.area)) rememberTab(group, branch.id);
-  if (!may(branch ? branch.area : found?.[3])) { show(empty(t('states.noPermission'))); return done(); }
+  // A refused page uses no files: the regular check must not go on asking for those of the page before.
+  if (!may(branch ? branch.area : found?.[3])) { store.watch([]); show(empty(t('states.noPermission'))); return done(); }
 
   show(loading(title));
   done();
