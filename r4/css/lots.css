@@ -1,0 +1,35 @@
+.filters.lot-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.lot-filters .field.pill{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0;cursor:default}
+.lot-filters .field.pill select,.lot-filters .field.pill input{max-width:100%;text-overflow:ellipsis}
+.lot-filters .field.pill input[type=search]{width:11em;border-bottom:1px solid var(--edge);border-radius:0}
+.lot{padding:16px 18px;margin-top:12px}
+.lot h2{margin:0;overflow-wrap:anywhere}
+.lot-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.lot-status{display:inline-flex;max-width:100%;font-size:13px}
+.lot dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 16px;margin:8px 0;font-size:13px}
+.lot dt{color:var(--slate)}
+.lot dd{margin:0;overflow-wrap:anywhere}
+.lot-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.lot-schools{container-type:inline-size;margin-top:12px}
+.lot-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.lot-table th,.lot-table td{text-align:start;vertical-align:top;padding:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.lot-table th{background:var(--plan);font-size:13px}
+.lot-table th:first-child{width:45%}
+.lot-table a{display:block;color:var(--ink);text-decoration:none}
+.lot-table a:hover b{text-decoration:underline;color:var(--blue)}
+.lot-table small{display:block;color:var(--slate)}
+.lot-table b{display:block}
+.lot-form{border:1px solid var(--edge);border-radius:6px;padding:14px;margin-top:12px}
+.lot-form h3{font-size:15px;margin:0 0 10px}
+.lot-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 12px}
+@container (max-width:600px){
+  .lot-table,.lot-table tbody,.lot-table tr,.lot-table td{display:block}
+  .lot-table thead{display:none}
+  .lot-table tr{padding:8px 0;border-bottom:1px solid var(--line)}
+  .lot-table td{border:0;padding:1px 0}
+  .lot-table td[data-label]::before{content:attr(data-label) ": ";font-size:13px;color:var(--slate)}
+}
+@media (max-width:699px){
+  .lot-table a,.lot-actions a{display:flex;flex-direction:column;justify-content:center;min-height:44px}
+}
+.lot-actions a{padding:2px 0}

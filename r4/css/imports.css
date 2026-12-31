@@ -1,0 +1,42 @@
+.imp-box{padding:18px 20px;margin-bottom:16px;max-width:900px}
+.imp-box h2{margin-top:0}
+.imports fieldset{border:0;padding:0;margin:0 0 12px}
+.imports legend{font-weight:600;font-size:13px;padding:0}
+.imports .check{margin:0;min-height:32px}
+.imports h3{font-size:15px;margin:24px 0 8px}
+.imports details{margin-bottom:8px}
+.imports summary{cursor:pointer;color:var(--blue);padding:4px 0}
+.imports .prog{max-width:420px;margin-bottom:12px}
+.imports input[type=file]{max-width:420px}
+.plainlist{margin:4px 0 8px;padding-inline-start:20px;overflow-wrap:anywhere;font-size:13px}
+.summary{display:flex;flex-wrap:wrap;gap:4px 24px;max-width:none;padding:12px 18px}
+.chg-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.chg-tools .field{min-width:240px;margin:0}
+.chg-box{container-type:inline-size;margin-top:8px}
+.chg-wrap{overflow:hidden}
+.chg{width:100%;border-collapse:collapse;table-layout:fixed}
+.chg th,.chg td{text-align:start;vertical-align:top;padding:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.chg thead th{background:#F8FAFB;color:var(--slate);font-size:13px;font-weight:600}
+.chg tbody tr:last-child td{border-bottom:0}
+.chg thead th:first-child{width:44px}
+.chg thead th:nth-child(2){width:26%}
+.chg thead th:nth-child(3){width:20%}
+.chg small{display:block;color:var(--slate)}
+.chg a{display:block;color:var(--ink);text-decoration:none}
+.chg .c-old{color:var(--slate)}
+.accept{position:sticky;bottom:0;padding:10px 18px;margin-top:8px;max-width:none}
+@container (max-width:640px){
+  .chg,.chg tbody,.chg tr,.chg td{display:block}
+  .chg thead{display:none}
+  .chg-wrap{border:0;background:none;border-radius:0;overflow:visible}
+  .chg tr{position:relative;padding:10px 12px 10px 52px;margin-bottom:10px;background:#fff;border:1px solid var(--line);border-radius:8px}
+  .chg td{border:0;padding:2px 0}
+  .chg .c-tick{position:absolute;left:14px;top:10px}
+  .chg .c-old::before,.chg .c-new::before{content:attr(data-label) ": ";font-size:13px;color:var(--slate)}
+}
+@media (max-width:699px){
+  .imports .check{min-height:44px}
+  .imp-box{padding:14px}
+  .imports summary,.chg a{min-height:44px}
+  .accept{bottom:62px}
+}

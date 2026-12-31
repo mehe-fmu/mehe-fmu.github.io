@@ -1,0 +1,46 @@
+.docblock{margin:20px 0 0;border-top:1px solid var(--line);padding-top:14px;container-type:inline-size}
+.doc-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.doc-head h3{margin:0;font-size:15px}
+.all-docs .docblock{border:0;padding:0}
+.doctable tbody tr:last-child td{border-bottom:0}
+.doc-head a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.docblock .field{max-width:260px}
+.doctable{width:100%;border-collapse:collapse}
+.doctable th,.doctable td{text-align:start;vertical-align:top;padding:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.doctable thead th{background:#F8FAFB;color:var(--slate);font-size:13px}
+.doctable small{display:block;color:var(--slate)}
+.linklike{font:inherit;color:var(--blue);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;text-align:start;overflow-wrap:anywhere}
+.d-act{text-align:end}
+
+.docs.panel fieldset{border:0;padding:0;margin:14px 0 0;min-width:0}
+.docs.panel legend{font-size:15px;font-weight:600;padding:0;margin-bottom:6px}
+.docs.panel p{margin:4px 0}
+.docs.panel p:empty{margin:0}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--edge);border-radius:8px;padding:8px 10px;cursor:pointer;min-height:44px}
+.choice input{width:18px;height:18px;min-height:0;flex:none;margin:3px 0 0;accent-color:var(--blue)}
+.choice b,.choice .quiet{display:block}
+.choice .quiet{font-size:13px}
+.choice:has(input:checked){border:2px solid var(--blue);padding:7px 9px;background:var(--sel,#E6EEF5)}
+.drop{border:2px dashed var(--edge);border-radius:8px;padding:16px;text-align:center}
+.drop p{max-width:none}
+.drop.over{border-color:var(--blue);background:var(--plan)}
+.chosen-file>div{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--plan);border-radius:4px;padding:4px 10px;margin-top:8px;overflow-wrap:anywhere}
+.chosen-file>div>span{min-width:0}
+.docs.panel form>.actions{margin-top:14px;justify-content:flex-end}
+.saveas .hint{display:block}
+.sending progress{width:100%}
+
+@container (max-width:600px){
+  .doctable,.doctable tbody,.doctable tr,.doctable td{display:block}
+  .doctable thead{display:none}
+  .doctable tr{padding:8px 0;border-bottom:1px solid var(--line)}
+  .doctable td{border:0;padding:2px 0}
+  .doctable td:empty{display:none}
+  .d-act{text-align:start}
+}
+@media (max-width:699px){
+  .linklike{min-height:44px}
+  .doc-head .actions{width:100%}
+  .doc-head .actions>*{flex:1;justify-content:center;min-height:44px}
+}

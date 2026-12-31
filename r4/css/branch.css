@@ -1,0 +1,49 @@
+/* Branch pages. The table and the cards come from list.css (.sl). */
+.branch .about{color:var(--slate)}
+.branch .none-count{color:var(--warn);font-weight:600;margin:0}
+.branch-list .sl .c-name{min-width:170px;max-width:260px}
+
+.branch-list .sl .c-long{min-width:180px}
+.branch-list .sl .c-long>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.branch-list .sl td.c-none{color:var(--slate)}
+.branch-list .sl .c-edit{position:sticky;inset-inline-end:0;background:#fff;text-align:end;width:1%}
+.branch-list .sl thead .c-edit{background:#F8FAFB;z-index:3}
+.branch-list .sl .c-edit .btn{min-height:30px;padding:3px 10px}
+@container (max-width:760px){
+  .branch-list .sl thead th{display:none}
+  .branch-list .sl tbody .c-none{grid-column:1/-1}
+  .branch-list .sl tbody .c-long{min-width:0}
+  .branch-list .sl tbody .c-edit{grid-column:1/-1;position:static;width:auto;text-align:start;padding-top:4px}
+  .branch-list .sl .c-name{min-width:0}
+}
+@media (max-width:699px){
+  .branch-list .sl .c-edit .btn{min-height:44px;min-width:88px}
+  .branch .head .r a.btn{display:inline-flex;align-items:center;min-height:44px}
+}
+.branch a.btn{text-decoration:none;display:inline-flex;align-items:center}
+/* The tabs of a group: one row of links under the heading, scrolls sideways when it does not fit. */
+.subtabs{display:flex;gap:0 28px;overflow-x:auto;white-space:nowrap;border-bottom:1px solid var(--line);margin:0;padding:0 16px}
+.subtabs a{display:flex;flex:none;align-items:center;min-height:40px;border-bottom:3px solid transparent;color:var(--slate);text-decoration:none}
+.subtabs a:hover{color:var(--ink)}
+.subtabs a:focus-visible{outline-offset:-3px}
+.subtabs a[aria-current]{color:var(--ink);font-weight:600;border-bottom-color:var(--blue)}
+.branch .head .about{margin:0}
+.branch .survey-note{color:var(--slate);font-size:13px;margin:0;padding:8px 16px;max-width:none}
+.branch .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 20px}
+/* Two-line heading: the item over In use, Not in use, Needed. The two lines stay together at the top. */
+.branch-list .sl.two thead{position:sticky;top:0;z-index:3}
+.branch-list .sl.two thead th{position:static}
+.branch-list .sl.two thead th.c-edit{position:sticky}
+.branch-list .sl .group-head{text-align:center;border-inline:2px solid #fff}
+
+@media (max-width:699px){.subtabs a{min-height:44px}}
+@container (max-width:760px){
+  .branch-list .sl.two tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .branch-list .sl.two tbody td[colspan],.branch-list .sl.two tbody .c-name,.branch-list .sl.two tbody .c-edit{grid-column:1/-1}
+}
+/* Headings: one line when short, on the same edge as their values; space between a number and the text after it. */
+@container (min-width:761px){
+  .branch-list .sl th.short,.branch-list .sl td.none{white-space:nowrap}
+  .branch-list .sl thead th:not(.short) .sort{text-wrap:balance}
+  .branch-list .sl .num+:not(.num,.c-edit){padding-inline-start:28px}
+}
