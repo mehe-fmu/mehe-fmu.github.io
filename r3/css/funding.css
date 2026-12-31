@@ -1,0 +1,16 @@
+/* Funding. Tables, numbers and boxes come from priorities.css. */
+.label{margin:0;font-weight:600;font-size:13px}
+.controls .types{margin:4px 0 8px}
+.editor:not(:empty){border:2px solid var(--blue);border-radius:6px;padding:14px 16px;margin:12px 0}
+.editor h2,.editor h3{margin:0 0 8px}
+.editor fieldset{border:0;padding:0;margin:0 0 8px}
+.editor legend{font-weight:600;font-size:13px}
+.editor fieldset .check{display:inline-flex;margin-inline-end:16px}
+.btn.link{padding:0;min-height:28px;text-align:start}
+.plan td.strong{font-weight:600}
+.plan .total>td{background:var(--plan);font-weight:600}
+.plan td.acts>div{display:flex;flex-wrap:wrap;gap:6px}
+.results .plan .num{overflow-wrap:normal}
+.results .plan th,.results .plan td{padding-inline:4px}
+@container (max-width:860px){.plan>tbody>tr>td.blank{display:none}.plan>tbody>tr>td.acts{justify-content:flex-start}.plan>tbody>tr>td.acts::before{content:none}}
+@media (max-width:699px){.btn.link{min-height:44px}}

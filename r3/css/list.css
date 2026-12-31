@@ -1,0 +1,42 @@
+.slist{container-type:inline-size;scroll-margin-top:8px}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sortby{display:flex;align-items:center;gap:8px;font-size:13px}
+.sortby select{width:auto;max-width:220px}
+.columns-menu{top:8vh;inset-inline-end:16px;width:min(320px,calc(100vw - 32px));max-height:84vh;overflow-y:auto}
+.columns-menu fieldset{border:0;border-top:1px solid var(--line);padding:6px 0;margin:8px 0 0}
+.columns-menu legend{font-weight:600;font-size:13px;padding:0}
+.columns-menu .check{min-height:32px;margin:0}
+.slist .scroll{overflow-x:auto;min-height:60vh}
+.sl{width:100%;border-collapse:collapse}
+.sl th,.sl td{text-align:start;vertical-align:top;padding:9px 8px;border-bottom:1px solid var(--line)}
+.sl th{background:var(--plan);font-size:13px;padding-block:4px}
+.sl .num{text-align:end}
+.sl .sort{font:inherit;font-weight:600;background:none;border:0;padding:4px 0;min-height:28px;color:var(--ink);cursor:pointer;text-align:inherit}
+.sl .c-sel{width:44px}
+.sl .c-name{min-width:180px;max-width:320px;overflow-wrap:anywhere}
+.sl .c-name a{display:block;color:var(--ink);text-decoration:none}
+.sl .c-name a:hover b{text-decoration:underline;color:var(--blue)}
+.sl td{font-size:13px;overflow-wrap:break-word}
+.sl .c-name b{font-size:15px}
+.sl td.none{color:var(--slate)}
+.sl tr.on td{background:#F4F8FB}
+@container (max-width:760px){
+  .sl,.sl tbody,.sl tr,.sl td{display:block}
+  .sl thead{display:block}
+  .sl thead tr{display:flex}
+  .sl thead th{display:none}
+  .sl thead th.c-sel{display:block;border:0;background:none;width:auto}
+  .sl tbody tr{content-visibility:auto;contain-intrinsic-size:auto 170px;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .sl.admin tbody tr{padding-inline-start:44px}
+  .sl tbody td{border:0;padding:0;min-width:0;background:none}
+  .sl tbody td.num{text-align:start}
+  .sl tbody td[data-label]::before{content:attr(data-label);display:block;color:var(--slate)}
+  .sl tbody .c-name{grid-column:1/-1;max-width:none;min-width:0}
+  .sl tbody .c-sel{position:absolute;inset-inline-start:0;top:8px;width:44px}
+  .sl tbody tr.on{background:#F4F8FB}
+}
+@media (max-width:699px){
+  .sl .c-name a{display:flex;flex-direction:column;justify-content:center;min-height:44px}
+  .sl .sort,.columns-menu .check{min-height:44px}
+  .columns-menu{bottom:68px;top:8px;max-height:none;inset-inline:8px;width:auto}
+}
