@@ -1,0 +1,79 @@
+.school .back{margin:0 0 4px;font-size:13px}
+.school h1{margin-bottom:2px}
+.school .place{color:var(--slate);max-width:none;overflow-wrap:anywhere}
+.glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:12px 0}
+.glance>div{background:#fff;padding:10px 12px;min-width:0}
+.glance dt,.kv dt{font-size:13px;color:var(--slate)}
+.glance dd{margin:2px 0 0;font-weight:600;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.glance dd.quiet{font-weight:400;font-size:15px}
+.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;margin-inline-end:7px;vertical-align:-1px;border:1px solid var(--edge)}
+.older summary{cursor:pointer;color:var(--blue);width:max-content;max-width:100%}
+.older ul{padding-inline-start:20px;margin:8px 0 0;overflow-wrap:anywhere}
+.school .docs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.school a.btn{text-decoration:none;font-weight:400;font-size:13px;display:inline-flex;align-items:center}
+.stabs{position:relative;display:flex;flex-wrap:wrap;gap:4px 2px;border-bottom:2px solid var(--line);margin:14px 0 12px}
+.stabs a{display:inline-flex;align-items:center;min-height:36px;padding:6px 11px;border-radius:4px 4px 0 0;font-size:14px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.stabs a:hover{background:var(--plan)}
+.stabs a[aria-selected=true]{background:var(--blue);color:#fff;font-weight:600}
+#school-panel>.sec:first-child{margin-top:8px}
+.group-head{font-size:15px;margin:18px 0 6px}
+.short{list-style:none;padding:0;margin:0 0 8px}
+.short li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.sec{margin-top:28px;scroll-margin-top:8px}
+.sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border-bottom:2px solid var(--blue);padding-bottom:6px;margin-bottom:10px}
+.sec-head h2{margin:0}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:12px 20px;margin:0 0 8px}
+.kv>div{min-width:0}
+.kv .wide{grid-column:1/-1}
+.kv dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+.assigns{list-style:none;padding:0;margin:0}
+.assign .kv{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.assign{border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin-bottom:12px}
+.assign-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.assign h3{margin:0;font-size:15px;overflow-wrap:anywhere}
+.assign-rail{margin:6px 0 10px}
+.steps-done{margin:0 0 10px;font-size:13px}
+.steps-done summary{cursor:pointer;color:var(--blue);width:max-content}
+.steps-done ul{margin:4px 0 0;padding-inline-start:20px;overflow-wrap:anywhere}
+.recs{margin:4px 0 0;padding-inline-start:20px;white-space:normal}
+.recs li{padding:4px 0;border-bottom:1px solid var(--line)}
+.recs li>span{display:inline-block;margin-inline-end:16px}
+.history{padding-inline-start:0;list-style:none}
+.history>li{border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.history p{margin:0;max-width:none}
+.history ul{margin:4px 0 0;padding-inline-start:20px}
+.tel{white-space:nowrap}
+/* buildings: three parts side by side, the history under them */
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:0 36px}
+.three>div{min-width:0}
+.three>.log{grid-column:1/-1}
+.rows{margin:0}
+.rows>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.rows dt{color:var(--slate)}
+.rows dd{margin:0;font-weight:600;text-align:end;overflow-wrap:anywhere;white-space:pre-line;margin-inline-start:auto}
+.rows dd.quiet{font-weight:400}
+.rows>.wide{display:block}
+.rows>.wide dd{text-align:start;font-weight:400}
+.log .rows dt{display:none}
+/* what the school reported */
+.counts{width:100%;max-width:720px;border-collapse:collapse;margin-bottom:8px}
+.counts th,.counts td{text-align:end;padding:5px 8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.counts th:first-child{text-align:start;font-weight:400;width:46%}
+.counts thead th{background:var(--plan);font-size:13px;font-weight:600}
+.counts .quiet{font-size:13px}
+.part summary{cursor:pointer;color:var(--blue);font-weight:600;padding:6px 0;width:max-content;max-width:100%}
+.all-docs{margin-top:8px}
+@media (max-width:699px){
+  .part summary{min-height:44px;display:list-item;padding:11px 0}
+  .counts th,.counts td{padding:5px 3px;font-size:13px}
+  .counts .quiet{font-size:13px}
+  .school a.btn,.steps-done summary{min-height:44px}
+  .stabs{flex-wrap:nowrap;overflow-x:auto;margin-inline:-12px;padding:5px 12px 0}
+  .stabs a{min-height:44px;flex:none}
+  .short+p a{display:inline-flex;align-items:center;min-height:44px}
+  .older summary{padding:12px 0}
+  .school .back a,.tel,.kv dd a,.recs a{display:inline-flex;align-items:center;min-height:44px}
+  .school .docs{display:grid;grid-template-columns:1fr 1fr}
+  .school .docs>span{grid-column:1/-1}
+  .glance{grid-template-columns:1fr 1fr}
+}
