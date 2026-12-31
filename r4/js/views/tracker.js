@@ -138,7 +138,7 @@ export function render(el, ctx) {
     for (const k of selected) if (!visible.has(k)) selected.delete(k);
 
     // A filter in use is highlighted.
-    for (const [key, node] of [['q', search], ...Object.entries(boxes)]) node.parentElement.classList.toggle('on', f[key] !== '');
+    for (const [key, node] of [['q', search], ...Object.entries(boxes)]) node.parentElement?.classList.toggle('on', f[key] !== ''); // a control this person does not get has no parent
     keepFocus(el, () => {
       drawTags();
       orderButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.order === order)));
