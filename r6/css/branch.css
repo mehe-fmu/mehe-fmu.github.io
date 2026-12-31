@@ -1,0 +1,77 @@
+/* Branch pages. The table and the cards come from list.css (.sl). */
+.branch .about{color:var(--slate)}
+.branch .none-count{color:var(--warn);font-weight:600;margin:0}
+.branch-list .sl .c-name{min-width:170px;max-width:260px}
+
+.branch-list .sl .c-long{min-width:180px}
+.branch-list .sl .c-long>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.branch-list .sl td.c-none{color:var(--slate)}
+.branch-list .sl .c-edit{position:sticky;inset-inline-end:0;background:#fff;text-align:end;width:1%;z-index:1}
+.branch-list .sl thead .c-edit{background:#F8FAFB;z-index:3}
+.branch-list .sl .c-edit .btn{min-height:30px;padding:3px 10px}
+@container (max-width:760px){
+  .branch-list .sl thead th{display:none}
+  .branch-list .sl tbody .c-none{grid-column:1/-1}
+  .branch-list .sl tbody .c-long{min-width:0}
+  .branch-list .sl tbody .c-edit{grid-column:1/-1;position:static;width:auto;text-align:start;padding-top:4px}
+  .branch-list .sl .c-name{min-width:0}
+}
+@media (max-width:699px){
+  .branch-list .sl .c-edit .btn{min-height:44px;min-width:88px}
+  .branch .head .r a.btn{display:inline-flex;align-items:center;min-height:44px}
+}
+.branch a.btn{text-decoration:none;display:inline-flex;align-items:center}
+/* The tabs of a group: one row of links under the heading, scrolls sideways when it does not fit. */
+.subtabs{display:flex;gap:0 28px;overflow-x:auto;white-space:nowrap;border-bottom:1px solid var(--line);margin:0;padding:0 16px}
+.subtabs a{display:flex;flex:none;align-items:center;min-height:40px;border-bottom:3px solid transparent;color:var(--slate);text-decoration:none}
+.subtabs a:hover{color:var(--ink)}
+.subtabs a:focus-visible{outline-offset:-3px}
+.subtabs a[aria-current]{color:var(--ink);font-weight:600;border-bottom-color:var(--blue)}
+.branch .head .about{margin:0}
+.branch .survey-note{color:var(--slate);font-size:13px;margin:0;padding:8px 16px;max-width:none}
+.branch .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 20px}
+/* Two-line heading: the item over In use, Not in use, Needed. The two lines stay together at the top. */
+.branch-list .sl.two thead{position:sticky;top:0;z-index:3}
+.branch-list .sl.two thead th{position:static}
+.branch-list .sl.two thead th.c-edit{position:sticky}
+
+@media (max-width:699px){.subtabs a{min-height:44px}}
+@container (max-width:760px){
+  .branch-list .sl.two tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .branch-list .sl.two tbody td[colspan],.branch-list .sl.two tbody .c-name,.branch-list .sl.two tbody .c-edit{grid-column:1/-1}
+}
+/* Wide screens: fixed column widths, set in branch.js. Each heading stands on the same edge as its values. */
+.branch-list .swrap{position:relative}
+.branch-list .sl .n-only{display:none}
+@container (min-width:761px){
+  .branch-list .sl{--rule:#8C9BAA;table-layout:fixed;border-collapse:separate;border-spacing:0}
+  .branch-list .sl.measuring{table-layout:auto;width:min-content}
+  /* long notes wrap to whatever width the column gets */
+  .branch-list .sl.measuring .c-long{min-width:0}
+  .branch-list .sl.measuring .c-long>span{display:none}
+  .branch-list .sl tr>:is(th,td){padding-inline:8px}
+  .branch-list .sl tr>.c-name{padding-inline-start:16px}
+  .branch-list .sl tr>.gap{padding-inline-start:20px}
+  .branch-list .sl td [dir]{text-align:left}
+  .branch-list .sl td .dash [aria-hidden]{text-align:inherit}
+  .branch-list .sl thead .sort{max-width:100%;line-height:18px}
+  .branch-list .sl .sort .arrow{font-size:9px}
+  .branch-list .sl tr>.c-edit{padding-inline:8px}
+  .branch-list .sl tr>.start{border-inline-start:2px solid var(--rule)}
+  .branch-list .sl td.alt{background:#F3F5F7}
+  .branch-list .sl thead th.alt{background:#EBEFF3}
+  /* the name of a group, centred over its columns with a line under it; it stays in the part that shows */
+  .branch-list .sl thead .group-head{text-align:center;vertical-align:bottom;padding-block:6px;font-weight:600;border-bottom:2px solid var(--rule)}
+  .branch-list .sl .item-name{display:inline-block;max-width:100%;position:sticky;left:6px;right:90px}
+  .branch-list .scroll{scroll-padding-inline-end:96px}
+  /* more columns to the side: a line and a shadow where they pass under the edge */
+  .branch-list .swrap.over:not(.end) .c-edit{border-inline-start:2px solid var(--rule);box-shadow:-10px 0 10px -4px rgba(16,32,48,.22)}
+  .branch-list .swrap.over.noedit:not(.end)::after,.branch-list .swrap.over.moved::before{content:"";position:absolute;top:0;bottom:0;width:14px;z-index:4;pointer-events:none}
+  .branch-list .swrap.over.noedit:not(.end)::after{right:0;border-right:2px solid var(--rule);background:linear-gradient(to left,rgba(16,32,48,.2),transparent)}
+  .branch-list .swrap.over.moved::before{left:0;border-left:2px solid var(--rule);background:linear-gradient(to right,rgba(16,32,48,.2),transparent)}
+}
+@container (max-width:760px){
+  .branch-list .sl colgroup{display:none}
+  .branch-list .sl tbody td.w-only{display:none}
+  .branch-list .sl tbody td.n-only{display:block}
+}
