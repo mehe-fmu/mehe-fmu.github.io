@@ -1,0 +1,90 @@
+.slist{container-type:inline-size;scroll-margin-top:8px}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sortby{display:flex;align-items:center;gap:8px;font-size:13px}
+.sortby select{width:auto;max-width:220px}
+.columns-menu{top:8vh;inset-inline-end:16px;width:min(320px,calc(100vw - 32px));max-height:84vh;overflow-y:auto}
+.columns-menu fieldset{border:0;border-top:1px solid var(--line);padding:6px 0;margin:8px 0 0}
+.columns-menu legend{font-weight:600;font-size:13px;padding:0}
+.columns-menu .check{min-height:32px;margin:0}
+.slist .scroll{overflow:auto;min-height:200px;max-height:max(320px,calc(100vh - 120px))}
+.sl{width:100%;border-collapse:collapse}
+.sl th,.sl td{text-align:start;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+.sl th:first-child,.sl td:first-child{padding-inline-start:16px}
+.sl th{background:#F8FAFB;color:var(--slate);font-size:13px;padding-block:4px}
+.sl thead th{position:sticky;top:0;z-index:2;vertical-align:bottom}
+.sl .num{text-align:end}
+.sl .sort{font:inherit;font-weight:600;background:none;border:0;padding:4px 0;min-height:28px;color:inherit;cursor:pointer;text-align:inherit}
+.sl .c-sel{width:44px}
+.sl .c-name{min-width:180px;max-width:320px;overflow-wrap:anywhere}
+.sl .c-name a{display:block;color:var(--ink);text-decoration:none}
+.sl .c-name a:hover b{text-decoration:underline;color:var(--blue)}
+.sl td{font-size:14px;overflow-wrap:break-word}
+.sl .c-name b{font-size:15px}
+.sl td.none{color:var(--slate)}
+.sl .c-name small{display:block;color:var(--slate);font-size:13px}
+.sl tr.on td{background:#F4F8FB}
+@container (max-width:760px){
+  .slist .scroll{max-height:none;min-height:0;overflow:visible}
+  .sl .dash>[aria-hidden]{display:none}
+  .sl .dash>.sr{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}
+  .sl th:first-child,.sl td:first-child{padding-inline-start:0}
+  .sl,.sl tbody,.sl tr,.sl td{display:block}
+  .sl thead{display:block}
+  .sl thead tr{display:flex}
+  .sl thead th{display:none}
+  .sl thead th.c-sel{display:block;border:0;background:none;width:auto}
+  .sl tbody tr{content-visibility:auto;contain-intrinsic-size:auto 170px;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .sl.admin tbody tr{padding-inline-start:52px}
+  .sl tbody td{border:0;padding:0;min-width:0;background:none}
+  .sl tbody td.num{text-align:start}
+  .sl tbody td[data-label]::before{content:attr(data-label);display:block;color:var(--slate)}
+  .sl tbody .c-name{grid-column:1/-1;max-width:none;min-width:0}
+  .sl tbody .c-sel{position:absolute;inset-inline-start:8px;top:8px;width:44px}
+  .sl tbody tr.on{background:#F4F8FB}
+}
+@media (max-width:699px){
+  .sl .c-name a{display:flex;flex-direction:column;justify-content:center;min-height:44px}
+  .sl .sort,.columns-menu .check{min-height:44px}
+  .columns-menu{bottom:68px;top:8px;max-height:none;inset-inline:8px;width:auto}
+}
+/* One white panel: the tabs, the row of filter pills, then the table (filters.js). */
+.tpanel{min-width:0}
+.tpanel .pager{margin:0;padding:10px 16px}
+.tpanel .empty{padding:20px 16px}
+.fbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.fbar .fsearch{width:220px;border-radius:18px;padding-inline:14px;min-height:34px;border-color:#B9C4CE}
+.fbar .fsearch.on{border-color:var(--blue);background:var(--sel)}
+.fbar .pill{position:relative;margin:0}
+.fbar .pill .ptext{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.fbar .pill .caret{width:6px;height:6px;flex:none;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-top:-3px}
+.fbar .pill select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
+.fbar .pill select option{color:var(--ink);background:#fff;font-weight:400}
+.fbar .pill:has(select:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
+.fbar .pill.on:not(button){padding-inline-end:4px}
+.fbar .pill.on .caret{display:none}
+.fbar .px{position:relative;z-index:1;font:inherit;font-size:18px;line-height:1;width:28px;height:28px;flex:none;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}
+.fbar .px:hover{background:#fff}
+.fbar:not(.more) .pill.extra:not(.on){display:none}
+.fbar .fmore[aria-expanded=true]{border-color:var(--blue)}
+.fbar .chips{display:contents}
+.fbar .fclear{min-height:34px}
+.fright{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-inline-start:auto}
+.fright .count{font-weight:400;color:var(--slate);font-size:14px}
+.fbar .filter-toggle{margin:0}
+@media (max-width:699px){
+  .fbar{padding:10px}
+  .fbar .fsearch{flex:1 1 180px;width:auto;min-width:180px;min-height:44px}
+  .fbar .filter-toggle{display:block}
+  .fbar:not(.popen) .pill.extra:not(.on),.fbar:not(.popen) .pill:not(.on,.fmore),.fbar:not(.popen) .fmore{display:none}
+  .fbar.popen.more .pill.extra{display:inline-flex}
+  .fbar .pill,.fbar .fclear{min-height:44px}
+  .fbar .pill .ptext{max-width:60vw}
+  .fbar .px{width:40px;height:40px}
+  .fright{margin-inline-start:0;justify-content:flex-start;width:100%}
+}
+.slist .scroll,.needs-scroll{position:relative}
+.sl .tag-l{white-space:nowrap}
+.fright .sortby select{max-width:170px}
+@media (min-width:700px){.fbar .fsearch{width:200px}.fbar .pill:not(button){padding-inline:12px}}
+/* With every filter shown they are set closer, so that count, sort and Columns share their second row. */
+@media (min-width:700px){.fbar.more{column-gap:6px}.fbar.more .fsearch{width:170px}.fbar.more .pill,.fbar.more .pill:not(button){font-size:13px;padding-inline:8px}.fbar.more .sortby select{max-width:130px}.fbar.more .fright{column-gap:6px}}

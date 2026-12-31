@@ -1,0 +1,125 @@
+/* Priorities; Funding uses it too. */
+.types{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.types button,.views button{font:inherit;border:1px solid #B9C4CE;border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+.types button{min-height:36px;padding:6px 12px}
+.types button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.types p{width:100%;margin:0}
+.answer{padding:16px 20px}
+.answer h2{margin:0 0 8px;font-size:24px}
+.answer>.quiet,.controls .quiet,.results>.quiet,.panel>.quiet{font-size:13px}
+.stats{display:flex;flex-wrap:wrap;gap:12px 40px;margin:0 0 12px}
+.stat{min-width:140px;max-width:250px}
+.stat dt{font-size:13px;color:var(--slate)}
+.stat dd{margin:0;font-size:32px;font-weight:600;line-height:1.25}
+.stat dd.note{font-size:13px;font-weight:400;line-height:1.4;color:var(--slate)}
+.controls{margin-top:16px;padding:14px 20px}
+.results.panel{margin-top:16px;padding:14px 16px 16px}
+.results.panel:empty{display:none}
+.results>h2{margin:0 0 8px}
+.results+div>.box{background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 16px;margin-top:16px}
+/* Filters: pills in one row that wraps; a filter in use is highlighted. */
+.box>.filters,.pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.box>.filters{margin-bottom:8px}
+.box>.filters>.field,.pills>.field{flex:0 1 auto;flex-direction:row;align-items:center;gap:6px;max-width:100%;margin:0;padding:0 8px 0 14px;border:1px solid #B9C4CE;border-radius:18px;background:#fff}
+.box>.filters>.field label,.pills>.field label{font-weight:400;font-size:14px;white-space:nowrap}
+.box>.filters>.field :is(input,select),.pills>.field select{width:auto;min-width:0;max-width:200px;min-height:34px;padding:4px 0;border:0;background:transparent}
+.box>.filters>.field input{width:150px;padding-inline-end:6px}
+.box>.filters>.field.on,.pills>.field.on{border-color:var(--blue);background:var(--sel);color:var(--deep)}
+.box>.filters>.field.on label,.pills>.field.on label{font-weight:600}
+.main-controls{display:flex;flex-wrap:wrap;gap:0 16px;align-items:flex-start}
+.main-controls>div{flex:0 1 220px}
+.main-controls>.options{flex:1 1 260px}
+.options .check{margin:0}
+.options .hint{margin:-6px 0 6px 26px;font-size:13px}
+.shared{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}
+.shared p{margin:0;font-weight:600}
+.shared.trial p{color:var(--warn)}
+.box{border-top:1px solid var(--line);padding:4px 0}
+.box>summary{cursor:pointer;font-weight:600;min-height:36px;padding:7px 0;overflow-wrap:anywhere}
+.box>.filters,.box>.weights{margin-top:8px}
+.weights{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px 24px;margin-bottom:12px}
+.weight{display:grid;grid-template-columns:1fr auto;column-gap:8px;align-content:start}
+.weight label{font-weight:600;font-size:13px}
+.weight input{grid-column:1/-1;padding:0;border:0;min-height:36px;accent-color:var(--blue);background:none}
+.weight .hint{grid-column:1/-1;font-size:13px}
+.results{container-type:inline-size;scroll-margin-top:8px}
+.results[aria-busy]{opacity:.55}
+.printhead{display:none}
+.plan{width:100%;border-collapse:collapse}
+.plan th,.plan td{text-align:start;vertical-align:top;padding:9px 6px;border-bottom:1px solid var(--line)}
+.plan thead th{background:#F8FAFB;color:var(--slate);font-size:13px;font-weight:600}
+.plan .num{text-align:end}
+.plan .school{min-width:170px;width:30%}
+.plan .school a{padding:2px 0;display:block;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.plan .school a:hover b{text-decoration:underline;color:var(--blue)}
+.plan .school b{display:block}
+.plan small{display:block;color:var(--slate)}
+.plan small b,.plan small span{display:inline}
+.plan td.reasons{min-width:200px;font-size:13px}
+.plan ul{margin:0;padding-inline-start:16px}
+.plan .tag-l{white-space:nowrap}
+.plan tr.in>td:first-child{box-shadow:inset 3px 0 var(--blue)}
+.plan .detail>td{background:#F4F8FB}
+.score{display:inline-flex;align-items:center;gap:6px}
+.score .bar{width:48px;height:8px;background:var(--plan);flex:none}
+.score svg{display:block;width:100%;height:8px;fill:var(--blue)}
+.btn.why{min-height:28px;padding:2px 8px}
+.parts{border-collapse:collapse;max-width:720px;width:100%}
+.plan .parts th,.plan .parts td{padding:4px 8px;text-align:start}
+.plan .parts td{text-align:end}
+.parts thead th{font-size:13px}
+.parts th small{font-weight:400}
+.chosen-source{background:#E3EDF5;font-weight:600}
+.results>.dashkey{margin-top:8px}
+.views{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.views button{display:flex;flex-direction:column;align-items:flex-start;text-align:start;padding:6px 12px;min-width:130px}
+.views b{font-size:24px}
+.views span{font-size:13px}
+.views button[aria-pressed=true]{border-color:var(--blue);background:var(--plan);box-shadow:inset 0 0 0 2px var(--blue)}
+.scroll{overflow:auto}
+.pov{border-collapse:collapse;font-size:13px}
+.pov th,.pov td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:start}
+.pov thead th{background:var(--plan);vertical-align:bottom}
+.answer .actions{margin:8px 0}
+@media screen{@container (max-width:860px){
+.plan,.plan>tbody,.plan>tbody>tr,.plan>tbody>tr>td{display:block;width:auto}
+.plan>thead{display:none}
+.plan>tbody>tr{padding:10px 0;border-bottom:1px solid var(--line)}
+.plan>tbody>tr.in{box-shadow:inset 3px 0 var(--blue);padding-inline-start:10px}
+.plan>tbody>tr.in>td:first-child{box-shadow:none}
+.plan>tbody>tr>td{display:flex;justify-content:space-between;gap:12px;padding:2px 0;border:0}
+.plan>tbody>tr>td::before{content:attr(data-label);color:var(--slate);font-size:13px;flex:none}
+.plan>tbody>tr>td>div{min-width:0;text-align:end;overflow-wrap:anywhere}
+.plan>tbody>tr>td.school,.plan>tbody>tr>td.reasons,.plan>tbody>tr.detail>td{display:block;min-width:0;width:auto}
+.plan>tbody>tr>td.school::before,.plan>tbody>tr.detail>td::before{content:none}
+.plan>tbody>tr>td.school>div,.plan>tbody>tr>td.reasons>div{text-align:start}
+.plan .parts th,.plan .parts td{padding:4px}
+}}
+/* The KfW list on paper: one table, no controls. */
+@media print{
+.printhead{display:block;font-weight:600}
+.page>p,.types,.controls,.answer:has(.printhead) h2,.answer:has(.printhead) h2~:not(.printhead),.results>p,.pager,.detail,.box,.toast,.testband{display:none!important}
+.results{container-type:normal}
+.answer.panel,.results.panel{border:0;padding:0;margin:0}
+.plan{font-size:8pt;line-height:1.2}
+.plan th,.plan td{padding:1px 3px;font-size:8pt}
+.plan .school{min-width:0;width:22%}
+.plan .school a,.plan .btn.why{min-height:0;padding:0;border:0;color:var(--ink)}
+.plan small{font-size:7pt}
+.plan td.reasons{min-width:0;width:30%;font-size:7pt}
+.plan td.reasons ul{padding:0}
+.plan td.reasons li{display:inline}
+.plan td.reasons li+li::before{content:"; "}
+.plan tr{break-inside:avoid}
+}
+@media (max-width:699px){
+.types button,.btn.why,.box>summary,.weight input,.box>.filters>.field :is(input,select),.pills>.field select{min-height:44px}
+.answer,.controls{padding:12px}
+.results.panel{padding:12px 10px}
+.answer h2{font-size:18px}
+.stat{min-width:40%;flex:1}
+.stat dd{font-size:24px}
+.main-controls>div,.main-controls>.options{flex:1 1 100%}
+.views button{flex:1 1 40%}
+.plan .school a{min-height:44px}
+}
